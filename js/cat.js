@@ -182,6 +182,18 @@ const ACTS = {
   },
   pounce: { base: 'crouch', len: 1.5, keys: [[0, { sq: .9 }], [.55, { base: 'reach', y: -46, sq: 1.1, plx: -62, ply: -172, prx: 62, pry: -172, pads: 1 }], [.95, { sq: .88 }], [1.2, {}]], move: (t, p) => { if (t < .55) { p.bx += sin(t * 34) * 5; p.ta += sin(t * 34) * 8 } } }
 }
+// What appears around a special cat showing off, if its coat asks for more than particles
+const overhead = { at: t => [0, -232 + max(0, .6 - t) * 200 + max(0, t - 4.4) * 300] }
+const SHOWS = {
+  storm: { at: t => { const [x, y] = overhead.at(t); return [x, y - 62] }, stage: (layer, t) => layer.firstElementChild.setAttribute('transform', `translate(0 ${n(-34 + 34 * clamp((t - .7) * 2, 0, 1) + sin(t * 3) * 4)})`) }, // the bolts slide out and bob: nothing flashes
+  arch: overhead,
+  lights: { ...overhead, stage: (layer, t) => [...layer.children].forEach((e, i) => { e.setAttribute('transform', `translate(${n(sin(t * 1.1 + i * 2) * 20)} ${n(sin(t * 1.7 + i) * 8)})`); e.setAttribute('opacity', n((.34 + .14 * sin(t * 1.3 + i * 2)) * 10) / 10) }) },
+  // round and round, passing behind the cat
+  planets: { at: () => [0, -118], stage: (layer, t) => [...layer.children].forEach((e, i) => {
+    const a = t * (1.9 - i * .12) + i * 1.7, x = cos(a) * (118 + i * 9), deep = sin(a), size = (1.5 + deep * .35) * clamp(min(t * 2, (4.9 - t) * 2), 0, 1)
+    e.setAttribute('transform', `translate(${n(x)} ${n(deep * 34 - x * .28)})scale(${n(size * 100) / 100})`); e.setAttribute('visibility', deep < 0 && abs(x) < 74 ? 'hidden' : 'visible')
+  }) }
+}
 export const ACT_NAMES = Object.keys(ACTS)
 
 // Springs: [stiffness, damping]. Ears and tail are loose, eyes are quick.
@@ -193,7 +205,17 @@ const HEAD = 'M0-50C36-50 61-31 64-1C67 30 40 49 0 49C-40 49-67 30-64-1C-61-31-3
 const FLUFF = 'M0-50C36-50 58-34 63-8L76-2L67 9L75 22L60 24C48 42 26 49 0 49C-26 49-48 42-60 24L-75 22L-67 9L-76-2L-63-8C-58-34-36-50 0-50Z'
 const EAR = 'M-25 8C-19-16-4-41 7-45C18-41 25-12 21 18Z'
 
+const sparks = (fill, list) => `<g fill="${fill}">${list.map(([x, y, s]) => s < 1 ? `<circle cx="${x}" cy="${y}" r="${n(s * 4)}"/>` : `<path transform="translate(${x} ${y})scale(${s})" d="M0-6l1.6 4.4 4.4 1.6-4.4 1.6L0 6l-1.6-4.4L-6 0l4.4-1.6z"/>`).join('')}</g>`
+// A glowing band: wide and soft at the edge, bright in the middle
+const glow = (d, colours, w) => `<g fill="none" stroke-linecap="round">${colours.map(([k, wide, see]) => `<path d="${d}" stroke="${k}" stroke-width="${wide * w}" opacity="${see}"/>`).join('')}</g>`
+const galaxy = (c, d, w) => glow(d, [['#7A4FD0', 38, .5], [c.a, 24, .6], [c.b, 12, .65], ['#fff', 4, .75]], w)
+const lights = (c, list, w) => list.map(([d, k]) => glow(d, [[k, 20, .28], [k, 11, .5], ['#EFFFF8', 2.5, .7]], w)).join('')
+const bolt = (c, place, d = 'M6-34L-22 6H-4L-10 36L22-8H4L14-34Z') => `<g transform="${place}"><path d="${d}" transform="translate(4 3)" fill="${c.b}"/><path d="${d}" fill="${c.a}"/></g>`
 const HEAD_MARKS = {
+  bolt: c => bolt(c, '', 'M10-64L-58 4L-33 3L-50 50L6-14L-19-13L36-64Z'),
+  galaxy: c => galaxy(c, 'M-62-16Q-30-50 58-44', .62) + sparks('#fff', [[-36, -34, 1.1], [14, -46, 1.3], [-8, -38, .5], [38, -36, .6], [-54, 4, .6], [56, -8, .7], [-58, 20, .5], [58, 22, .5], [28, -28, .45]]),
+  aurora: c => lights(c, [['M-50-30Q-28-54-10-34T28-40T60-26', c.a], ['M-34-46Q-10-58 10-46T48-44', c.b]], .7) + sparks('#fff', [[-58, 6, .6], [57, 4, .6], [0, -22, .9]]),
+  glow: c => `<g fill="none" stroke="${c.a}" stroke-width="4" stroke-linecap="round"><path d="M0-22V-46M0-34C-10-50-26-46-22-34C-20-28-8-28 0-34M0-34C10-50 26-46 22-34C20-28 8-28 0-34"/></g>` + sparks(c.b, [[-50, 2, .7], [-57, 14, .5], [50, 2, .7], [57, 14, .5]]),
   tabby: c => `<path d="M0-56v30M-16-54l4 22M16-54l-4 22M-72 2l20 4M-70 18l19 1M72 2l-20 4M70 18l-19 1" stroke="${c.marks}" stroke-width="7.5" stroke-linecap="round"/>`,
   spots: c => `<g fill="${c.marks}"><ellipse cx="-12" cy="-36" rx="6" ry="8"/><ellipse cx="12" cy="-36" rx="6" ry="8"/><circle cy="-22" r="4.5"/><circle cx="-56" cy="6" r="5"/><circle cx="-54" cy="20" r="4"/><circle cx="56" cy="6" r="5"/><circle cx="54" cy="20" r="4"/></g>`,
   patches: c => `<path d="M-4-60C-50-62-80-30-74 8c22 12 50 8 58-10 6-16 4-32 16-48z" fill="${c.a}"/><path d="M16-60c40 0 62 30 58 64-20 6-40-4-46-20-4-14-4-28-16-38z" fill="${c.b}"/>`,
@@ -208,6 +230,10 @@ const HEAD_MARKS = {
 }
 // Drawn for a sitting body, and stretched with it
 const BODY_MARKS = {
+  bolt: c => bolt(c, 'translate(-46 -62)scale(.9)') + bolt(c, 'translate(50 -50)scale(-.65 .65)'),
+  galaxy: c => galaxy(c, 'M-76-104Q-20-64 76-34', 1) + sparks('#fff', [[-44, -80, 1.2], [-52, -50, .7], [44, -48, 1.4], [30, -86, .8], [50, -72, .6], [-40, -26, 1], [-22, -94, .6], [52, -22, .6]]),
+  aurora: c => lights(c, [['M-74-60Q-50-92-30-66T14-66T74-62', c.a], ['M-66-88Q-36-108-10-88T60-90', c.b], ['M-70-34Q-50-52-36-34M36-34Q52-52 72-34', c.a]], 1) + sparks('#fff', [[-50, -44, .7], [48, -78, .8]]),
+  glow: c => `<g fill="none" stroke="${c.a}" stroke-width="4" stroke-linecap="round"><path d="M-50-30q-10-24 8-34 14-4 14 8-2 8-10 6M50-30q10-24-8-34-14-4-14 8 2 8 10 6"/></g>` + sparks(c.b, [[-38, -88, .8], [38, -88, .8], [-54, -66, .5], [54, -66, .5]]),
   tabby: c => `<path d="M-66-88l26 8M-70-64l26 6M-72-40l24 3M66-88l-26 8M70-64l-26 6M72-40l-24 3" stroke="${c.marks}" stroke-width="9" stroke-linecap="round"/>`,
   spots: c => `<g fill="${c.marks}"><circle cx="-40" cy="-78" r="6"/><circle cx="-50" cy="-54" r="7"/><circle cx="-38" cy="-34" r="5.5"/><circle cx="40" cy="-78" r="6"/><circle cx="50" cy="-54" r="7"/><circle cx="38" cy="-34" r="5.5"/></g>`,
   rosettes: c => `<g fill="${c.a}" stroke="${c.marks}" stroke-width="4.5" stroke-dasharray="13 5"><circle cx="-36" cy="-84" r="7"/><circle cx="-50" cy="-60" r="8"/><circle cx="-38" cy="-36" r="7"/><circle cx="36" cy="-84" r="7"/><circle cx="50" cy="-60" r="8"/><circle cx="38" cy="-36" r="7"/><circle cx="-58" cy="-30" r="5"/><circle cx="58" cy="-30" r="5"/></g>`,
@@ -218,6 +244,10 @@ const BODY_MARKS = {
   patches: c => `<path d="M14-130c50 8 62 50 56 84-26 4-42-12-44-34-2-18-2-36-12-50z" fill="${c.a}"/><path d="M-74-66c22-2 34 10 32 30-2 16-16 26-34 24z" fill="${c.b}"/>`
 }
 const SIDE_MARKS = {
+  bolt: c => bolt(c, 'translate(-20 -68)rotate(28)scale(.95)'),
+  galaxy: c => galaxy(c, 'M-86-92Q-20-60 80-82', .85) + sparks('#fff', [[-52, -62, 1.2], [-20, -84, 1.4], [14, -62, 1], [-36, -90, .6], [34, -90, .7], [-4, -72, .6], [-62, -46, .6]]),
+  aurora: c => lights(c, [['M-84-70Q-58-100-34-76T14-78T76-70', c.a], ['M-70-94Q-40-108-14-92T40-96', c.b]], .9) + sparks('#fff', [[-46, -56, .8], [6, -58, .6], [24, -88, .9]]),
+  glow: c => `<g fill="none" stroke="${c.a}" stroke-width="4" stroke-linecap="round"><path d="M-66-60q-4-28 18-28 16 0 14 14-2 10-12 8M-20-94q18 2 18 18 0 12-12 10"/></g>` + sparks(c.b, [[-28, -58, .8], [14, -60, .6], [-8, -56, .5]]),
   tabby: c => `<path d="M-46-104l6 34M-22-106l5 32M4-104l4 30M28-106l2 28" stroke="${c.marks}" stroke-width="9" stroke-linecap="round"/>`,
   rainbow: c => `<g fill="none" stroke-width="6">${c.rings.map((k, i) => `<path d="M${-62 + i * 6}-106q14 30 ${-4} 60" stroke="${k}"/>`).join('')}</g>`,
   patches: c => `<path d="M-90-110h56q14 30-10 44-24 10-46 4z" fill="${c.b}"/><path d="M6-110h46q4 34-20 38-28 0-26-38z" fill="${c.a}"/>`,
@@ -233,12 +263,14 @@ const CROWN = {
 }
 const MANE = '<path d="M8-54C-30-62-58-36-62 6C-50-2-46-8-40-20C-40-8-44 2-48 8C-34 0-26-14-22-28C-14-34 0-40 8-54Z" fill="#FF9CC4"/><path d="M8-54C-20-58-42-42-50-14C-36-20-26-34-22-28C-14-34 0-40 8-54Z" fill="#C9A6FF"/><path d="M8-54C-10-54-28-46-36-32C-22-34-8-38 8-54Z" fill="#9FE0F0"/>'
 const HORN = '<path d="M-9-44L6-104L15-45Q3-38-9-44Z" fill="#FFD25E" stroke="#C98E1E" stroke-width="2.5" stroke-linejoin="round"/><path d="M-5-58l18 4M-1-72l12 3M2-86l7 2" stroke="#C98E1E" stroke-width="3" stroke-linecap="round"/>'
-const WING = '<path d="M0 0C14-58 84-88 104-54C114-26 74-4 22-2C64 2 88 26 68 46C44 62 12 34 0 0Z" fill="#E9CBFF" stroke="#B184DE" stroke-width="3" stroke-linejoin="round"/><path d="M12-8C32-44 72-62 86-46C90-30 56-14 12-8ZM14 8C38 10 62 24 56 36C42 44 22 26 14 8Z" fill="#FFD9EC"/><g fill="#FFF3B8"><circle cx="80" cy="-46" r="6"/><circle cx="52" cy="32" r="4.5"/></g>'
+const wingArt = ([a, b, line, spot] = ['#E9CBFF', '#FFD9EC', '#B184DE', '#FFF3B8']) => `<path d="M0 0C14-58 84-88 104-54C114-26 74-4 22-2C64 2 88 26 68 46C44 62 12 34 0 0Z" fill="${a}" stroke="${line}" stroke-width="3" stroke-linejoin="round"/><path d="M12-8C32-44 72-62 86-46C90-30 56-14 12-8ZM14 8C38 10 62 24 56 36C42 44 22 26 14 8Z" fill="${b}"/><g fill="${spot}"><circle cx="80" cy="-46" r="6"/><circle cx="52" cy="32" r="4.5"/></g>`
 
 const FX = {
   flake: '<path d="M0-11V11M-9.5-5.5L9.5 5.5M-9.5 5.5L9.5-5.5" stroke="#8FC4F5" stroke-width="3" stroke-linecap="round"/>',
   comet: '<path d="M0 0L30-16" stroke="#FFE9A8" stroke-width="5" stroke-linecap="round"/><path d="M0-10l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#FFD25E"/>',
   bubble: '<circle r="10" fill="#BDEBFA" fill-opacity=".55" stroke="#5FB4DC" stroke-width="2"/><circle cx="-3.5" cy="-4" r="2.5" fill="#fff"/>',
+  zap: '<path d="M4-15L-9 3H-1L-5 16L9-3H1L6-15Z" fill="#FFE02E" stroke="#E0A800" stroke-width="1.5" stroke-linejoin="round"/>',
+  flutter: '<path d="M0 2C-4-12-18-10-14 0C-12 6-3 6 0 2C4-12 18-10 14 0C12 6 3 6 0 2Z" fill="#4FC3F7"/><path d="M0-4V6" stroke="#14284F" stroke-width="2.5" stroke-linecap="round"/>',
   petal: '<path d="M0-9C8-6 8 6 0 9C-8 6-8-6 0-9Z" fill="#FF9CC4"/>',
   dot: '<circle r="6" fill="#fff"/>',
   kiss: '<path d="M0 8C-22-8-10-22 0-11C10-22 22-8 0 8Z" fill="#F0537F"/>',
@@ -258,12 +290,15 @@ const MOTION = {
   crumb: () => [.7, spread(90), -60, 320], drop: () => [.7, spread(90), -60, 320],
   sand: x => [1.2, Math.sign(x) * (30 + random() * 90), -190 - random() * 60, 320],
   zed: () => [2.6, 16 + spread(46), -26], kiss: () => [1.7, 70 + random() * 50, -60 - random() * 40],
-  flake: () => [2.6, 0, 62, 0, 40], petal: () => [2.6, 0, 58, 0, 60], comet: () => [1.1, -130, 75], bubble: () => [2.4, spread(40), -50, 0, 34],
+  flake: () => [2.6, 0, 62, 0, 40], petal: () => [2.6, 0, 58, 0, 60], comet: () => [1.1, -130, 75], zap: () => [1, spread(30), 150], flutter: () => [2.4, spread(60), -62, 0, 90], bubble: () => [2.4, spread(40), -50, 0, 34],
   burst: () => [1.5, spread(620), -120 - random() * 260, 420]
 }
 const MOUSE = '<path d="M-16-8C-34-10-30-24-44-20" fill="none" stroke="#D99AA5" stroke-width="3.5" stroke-linecap="round"/><path d="M-18 0C-22-20 0-28 14-18C24-14 28-8 28-5C26 0 20 0 14 0Z" fill="#A9A3B8" stroke="#6F6882" stroke-width="2.5" stroke-linejoin="round"/><circle cx="8" cy="-21" r="8" fill="#F4B9C2" stroke="#6F6882" stroke-width="2.5"/><path d="M3-4Q9-9 10-16" fill="none" stroke="#E2456B" stroke-width="5"/><circle cx="18" cy="-11" r="2.2" fill="#1D1830"/><circle cx="28" cy="-6" r="2.5" fill="#EE7F8E"/>'
 const fish = 'M-16 0Q-4-13 10 0L20-8V8L10 0Q-4 13-16 0Z'
 const ACTOR = {
+  storm: '<g><path d="M-44 20L-62 50H-50L-56 76L-32 40H-44L-36 20ZM52 20L34 50H46L40 76L64 40H52L60 20Z" fill="#FFE02E" stroke="#E0A800" stroke-width="2.5" stroke-linejoin="round"/></g><path d="M-92 26C-122 24-122-14-92-16C-88-46-50-54-32-34C-16-62 32-60 42-32C66-44 92-28 88-8C116-8 116 26 90 26Z" fill="#6A6291" stroke="#3B3558" stroke-width="3"/><path d="M-78-10C-74-28-54-34-42-22M-14-34C0-46 20-42 28-28" fill="none" stroke="#9A92C4" stroke-width="5" stroke-linecap="round"/>',
+  planets: '<g><circle r="17" fill="#F5A962"/><path d="M-16-5Q0 1 16-5M-16 5Q0 11 15 6" stroke="#FFD9A8" stroke-width="3.5" fill="none"/><path d="M-15-4C-34 2-34 12-14 8C4 6 30-6 28-12C26-16 20-13 15-8" fill="none" stroke="#FFE9A8" stroke-width="4" stroke-linecap="round"/></g><g><circle r="13" fill="#6FB8F5"/><path d="M-8-8q8-3 9 3t-8 6zM3 3q7-1 7 3-4 6-8 4z" fill="#7BD88F"/></g><g><circle r="11" fill="#F08AD0"/><circle cx="-3" cy="-3" r="3" fill="#FFC4E8"/><circle cx="4" cy="4" r="2" fill="#C95FA8"/></g><g><circle r="8" fill="#FFF1BF"/><circle cx="2" cy="2" r="2" fill="#E0CC8A"/></g>',
+  lights: ['#6FF0B0', '#8AD0F0', '#B98AF5'].map((k, i) => `<path d="M-150 ${50 + i * 4}Q-110 ${-30 - i * 22}-64 ${20 - i * 20}T30 ${4 - i * 20}T150 ${30 - i * 18}L150 ${-50 - i * 20}Q90 ${-20 - i * 20} 30 ${-70 - i * 18}T-64 ${-56 - i * 20}T-150 ${-20 - i * 18}Z" fill="${k}" opacity=".42"/>`).join(''),
   wool: '<path d="M-54-30Q0-4 54-34M-50-58Q0-30 48-62M-38-90Q4-62 40-84M-56-40Q-10-80 44-96M-62-176Q0-140 62-186M-40-190Q10-210 50-150" fill="none" stroke="#B48CF0" stroke-width="5" stroke-linecap="round"/>',
   arch: `<g fill="none" stroke-width="9">${['#FF7A8A', '#FFB35C', '#FFE36B', '#7BD88F', '#6FB8F5', '#B48CF0'].map((k, i) => `<path d="M${-122 + i * 9} 60a${122 - i * 9} ${122 - i * 9} 0 0 1 ${244 - i * 18} 0" stroke="${k}"/>`).join('')}</g><g fill="#fff"><circle cx="-100" cy="62" r="20"/><circle cx="-122" cy="68" r="14"/><circle cx="-78" cy="68" r="14"/><circle cx="100" cy="62" r="20"/><circle cx="122" cy="68" r="14"/><circle cx="78" cy="68" r="14"/></g>`,
   balls: ['#E2456B', '#5B7FE0', '#F2B33D'].map(k => `<g><circle r="13" fill="${k}"/><path d="M-9-6Q0 0 10-5M-10 3Q0 8 9 5M-3-12Q3 0-2 12" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2"/></g>`).join(''),
@@ -395,6 +430,7 @@ function markup(coat, wear, p, live) {
   const fill = k => fancy ? `url(#${id}${k})` : c.fur, blend = (k, from, to, box) => fancy ? `<linearGradient id="${id}${k}" gradientUnits="userSpaceOnUse" x1="0" x2="0" ${box}><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient>` : ''
   const thick = c.plume ? 38 : c.fluffy ? 30 : 20, head = c.fluffy ? FLUFF : HEAD
   const ringLong = c.rings ? n(118 / c.rings.length) : 0, bare = !on.head // a hat goes in place of a crown, and a horn pokes through it
+  const WING = c.wings ? wingArt(c.wings === true ? undefined : c.wings) : ''
   const wing = k => `<g ${at('wing' + k)}>${WING}</g>`
   const tail = k => `<g ${at('tail' + k)} fill="none" stroke-linecap="round" stroke-linejoin="round"><path ${at('tl' + k)} stroke="${c.line}" stroke-width="${thick + 5}"/><path ${at('tc' + k)} stroke="${c.tail}" stroke-width="${thick}"/>${c.pattern === 'tabby' ? `<path ${at('tr' + k)} stroke="${c.marks}" stroke-width="${thick}" stroke-linecap="butt" stroke-dasharray="8 15" stroke-dashoffset="-22"/>` : ''}${(c.rings ?? []).map((ring, i) => `<path ${at('tr' + k)} stroke="${ring}" stroke-width="${thick}" stroke-linecap="${i === c.rings.length - 1 ? 'round' : 'butt'}" stroke-dasharray="${ringLong} 999" stroke-dashoffset="${n(-6 - i * ringLong)}"/>`).join('')}${c.fin ? `<g ${at('fin')}><path d="M-4-3C10-8 20-30 42-28C38-14 34-8 26 0C34 8 38 14 42 28C20 30 10 8-4 3Z" fill="${c.fin}" stroke="${c.line}" stroke-width="2.5" stroke-linejoin="round"/><path d="M12-5L32-20M12 5L32 20" stroke="#fff" stroke-opacity=".7" stroke-width="2.5" stroke-linecap="round"/></g>` : ''}${c.tip !== c.tail ? `<path ${at('tt' + k)} stroke="${c.tip}" stroke-width="${thick}"/>` : ''}</g>`
   const foot = k => `<g ${at('foot' + k)}><ellipse rx="21" ry="12" fill="${c.paws}" stroke="${c.line}" stroke-width="2.5"/><path d="M-6 2v7M6 2v7" stroke="${c.line}" stroke-width="2.5" stroke-linecap="round"/></g>`
@@ -564,7 +600,7 @@ export function liveCat(svg, options) {
       const was = act.t; act.t += dt
       for (const [at, kind] of act.fx ?? []) if (was <= at && act.t > at) { if (kind === 'sand') { for (const side of [-1, 1]) puff(kind, side * (46 + random() * 18), -16); continue }
         if (kind === 'magic') {
-          const m = coatOf(cfg.look).magic ?? 'star', above = MOTION[m] && m !== 'bubble'
+          const m = coatOf(cfg.look).magic ?? 'star', above = MOTION[m] && !['bubble', 'flutter'].includes(m)
           puff(m, spread(260) + (m === 'comet' ? 70 : 0), above ? -290 + spread(50) : -40 - random() * 190); continue
         }
         if (act.name === 'scratch') { puff(kind, 54 + random() * 10, -120); continue }
@@ -823,7 +859,7 @@ export function liveCat(svg, options) {
     if (name === 'magic' && !coat.magic) name = 'dance'
     if (pos.roll > 180) pos.roll -= 360
     act = { ...ACTS[name], name, t: 0 }; petting = 0; actorLayer.setAttribute('visibility', 'hidden')
-    if (name === 'magic' && coat.arch) Object.assign(act, { actor: 'arch', at: t => [0, -232 + max(0, .6 - t) * 200 + max(0, t - 4.4) * 300] })
+    if (name === 'magic' && coat.show) Object.assign(act, { actor: coat.show, ...SHOWS[coat.show] })
     if (name === 'magic' && coat.wings) act.keys = act.keys.map(([t, k]) => t === .35 ? [t, { ...k, y: -76 }] : [t, k])
     if (act.actor) actorLayer.innerHTML = ACTOR[act.actor]
     if (!quiet) cfg.onact(name)
