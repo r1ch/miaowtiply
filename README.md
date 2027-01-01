@@ -21,6 +21,7 @@ A question counts as **learned** when it is right first time in under 3 seconds 
 |---|---|
 | `js/config.js` | Every price, threshold and the cats |
 | `js/facts.js`, `js/learning.js` | The questions, and which to ask next |
+| `js/dots.js` | Young mode: questions as rows of dots to count |
 | `js/round.js`, `js/game.js` | Rounds, shop, visit and cat care |
 | `js/save.js`, `js/sync.js` | Saving on the device, and online |
 | `js/update.js` | Moving to a new version |

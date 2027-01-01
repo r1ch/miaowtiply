@@ -87,6 +87,14 @@ button:focus-visible { outline: 4px solid #F2C14B; outline-offset: 2px; }
 .key.ok { background: var(--good); color: #fff; box-shadow: 0 5px 0 #175540; } .key.del { background: #E4E0F1; font-size: 24px; }
 .answer { padding: 12px; display: grid; justify-items: center; gap: 16px; }
 
+/* Young mode: rows of dots to count */
+.line { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.young .ask { justify-content: flex-start; gap: 8px; } .young .line { flex-direction: row; gap: 18px; } .young .sum { font-size: clamp(40px, 9vmin, 68px); } .young .typed { font-size: clamp(36px, 8vmin, 60px); }
+.dots { position: relative; flex: 1; min-height: 0; width: 100%; } .dots svg { position: absolute; inset: 0; margin: auto; width: 100%; height: 100%; }
+.dot-row { cursor: pointer; } .dot-row rect { fill: transparent; } .dot-row circle { stroke-width: .7; } .following .dot-row { opacity: .4; } .following .dot-row.on { opacity: 1; } .dot-row.on rect { fill: #FFF0C9; stroke: #F2C14B; stroke-width: .7; }
+.dot-row text { font-size: 7.5px; fill: var(--ink); } .dot-row .row-number { text-anchor: end; fill: var(--go); } .counting .dot-row { opacity: .22; } .counting text { visibility: hidden; } .counting .lit { opacity: 1; } .counting .lit text { visibility: visible; }
+.young .key { min-height: clamp(54px, 7.4vh, 92px); }
+
 /* Full-page moments */
 .moment { height: 100%; overflow-y: auto; background: var(--paper); padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; touch-action: pan-y; }
 .moment > :first-child { margin-top: auto; } .moment > :last-child { margin-bottom: auto; }
@@ -123,6 +131,7 @@ summary { cursor: pointer; padding: 10px 0; } table { border-collapse: collapse;
   .list { grid-template-columns: 1fr; }
   .quiz { grid-template: auto 1fr / 1fr minmax(340px, 46%); } .quiz .bar { grid-column: 1 / -1; }
   .pad, .answer { align-self: center; } .key { min-height: clamp(54px, 16vh, 100px); }
+  .young .key { min-height: clamp(54px, 16vh, 100px); }
   .moment.side { flex-direction: row; justify-content: center; gap: 28px; } .moment.side > * { margin: auto 0; }
   #say { left: 28%; max-width: 50vw; } .goal { padding: 6px 10px; gap: 4px; } .step > svg, .step .waiting { height: 42px; }
   .ready-room { width: 46%; flex: none; }

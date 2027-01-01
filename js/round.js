@@ -1,6 +1,14 @@
 // Runs a list of questions. Knows nothing about the screen, the clock or saving.
 import { ROUND } from './config.js'
 
+// A few questions later, and not next to another copy of itself while there is anywhere else
+function comeBack(queue, q) {
+  const clear = i => queue[i - 1]?.id !== q.id && queue[i]?.id !== q.id
+  for (let i = ROUND.retryGap; i <= queue.length; i++) if (clear(i)) return i
+  for (let i = Math.min(ROUND.retryGap, queue.length); i > 0; i--) if (clear(i)) return i
+  return ROUND.retryGap
+}
+
 export function createRound(questions, { retry = true } = {}) {
   const queue = questions.map(q => ({ ...q, tries: 0 }))
   const round = {
@@ -17,7 +25,7 @@ export function createRound(questions, { retry = true } = {}) {
         if (first) round.firstTime++
       } else {
         if (first) round.missed.push(q)
-        if (retry) queue.splice(ROUND.retryGap, 0, q)
+        if (retry) queue.splice(comeBack(queue, q), 0, q)
       }
       if (right || !retry) round.done++
       round.coins += coins

@@ -1,6 +1,6 @@
 // Turns saved answers into the grown-ups' progress maps.
 import { LEARNED } from './config.js'
-import { multiply, divide } from './facts.js'
+import { multiply, division } from './facts.js'
 import { isLearned } from './learning.js'
 
 export const median = list => {
@@ -11,7 +11,7 @@ export const median = list => {
 
 // op 'x': a x b. op '/': (a x b) / a, whose answer is b.
 export function square(state, op, a, b) {
-  const id = op === 'x' ? multiply(a, b) : divide(a * b, a)
+  const id = op === 'x' ? multiply(a, b) : division(a * b, a)
   const f = state.facts[id]
   const text = op === 'x' ? `${a} × ${b} = ${a * b}` : `${a * b} ÷ ${a} = ${b}`
   if (!f) return { id, text, known: 'new', seen: 0, days: 0, scored: 0, right: 0, accuracy: null, speed: null, times: [], on: null }

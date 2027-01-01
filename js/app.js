@@ -3,7 +3,8 @@ import { HOME_ITEMS, EXTRAS, CARE, CATS, NAME_IDEAS, NAME_LENGTH, VISIT, VISITOR
 import * as G from './game.js'
 import { createRound } from './round.js'
 import { record, pickRound, pickVisit, isLearned } from './learning.js'
-import { parse, activeTables, allOn } from './facts.js'
+import { parse, activeTables, allOn, divides } from './facts.js'
+import { dots } from './dots.js'
 import { room, spot, places, itemIcon, visitor, coin, paw } from './art.js'
 import { catPicture, liveCat } from './cat.js'
 import { deviceStore, findId, isBlank } from './save.js'
@@ -268,17 +269,17 @@ function startQuiz(kind) {
   const visit = kind === 'visit'
   quiz = {
     kind, round: createRound(visit ? pickVisit(state) : pickRound(state, today()), { retry: !visit }),
-    typed: '', waiting: false, began: performance.now(), asked: 0, lastKey: 0
+    dots: !!state.settings.young, typed: '', waiting: false, began: performance.now(), asked: 0, lastKey: 0
   }
   go(askScreen)
 }
 
 function askScreen() {
   const { round, kind } = quiz
-  const ghost = kind === 'race' && state.bestRaceMs ? '<b title="Your best"></b>' : ''
-  app.innerHTML = `<div class="quiz"><header class="bar"><button class="gear" data-act="leave" aria-label="Stop"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  const ghost = kind === 'race' && state.bestRaceMs && !quiz.dots ? '<b title="Your best"></b>' : ''
+  app.innerHTML = `<div class="quiz ${quiz.dots ? 'young' : ''}"><header class="bar"><button class="gear" data-act="leave" aria-label="Stop"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <div class="track" role="img" aria-label="Question ${round.done + 1} of ${round.total}"><i>${paw}</i>${ghost}</div><span id="count"></span></header>
-    <section class="ask"><div class="sum"></div><div class="typed" aria-live="polite"></div><div class="cheer"></div></section>
+    <section class="ask"><div class="line"><div class="sum"></div><div class="typed" aria-live="polite"></div></div>${quiz.dots ? '<div class="dots"></div>' : ''}<div class="cheer"></div></section>
     <div class="foot pad"></div></div>`
   nextQuestion()
   if (ghost) runGhost()
@@ -295,6 +296,7 @@ function nextQuestion() {
       '<button class="key del" data-key="del">Undo</button><button class="key" data-key="0">0</button><button class="key ok" data-key="ok">OK</button>'
   }
   app.querySelector('.sum').textContent = round.current.text
+  if (quiz.dots) app.querySelector('.dots').innerHTML = dots(round.current)
   app.querySelector('.cheer').textContent = round.current.tries ? 'Have another go at this one' : ''
   showTyped(); showTrack()
   quiz.asked = quiz.lastKey = performance.now()
@@ -334,7 +336,7 @@ function submit() {
   quiz.waiting = true
   const result = round.answer(Number(quiz.typed))
   // Timed to the last number typed, so finding OK does not count against anyone
-  if (result.first) record(state, result.question.id, { right: result.right, ms: quiz.lastKey - quiz.asked, today: today() })
+  if (result.first) record(state, result.question.id, { right: result.right, ms: quiz.lastKey - quiz.asked, today: today(), dots: quiz.dots })
   G.earn(state, result.coins)
   save()
   showTrack()
@@ -350,6 +352,17 @@ function submit() {
   const foot = app.querySelector('.foot')
   foot.className = 'foot answer'
   foot.innerHTML = '<button class="btn go" data-act="next">Got it</button>'
+  if (quiz.dots) countRows(result.question)
+}
+
+// Lights the rows one at a time with the running count. A tap shows them all, and Got it moves on.
+const unlit = () => app.querySelectorAll('.dots .counting .dot-row:not(.lit)')
+function countRows(question) {
+  app.querySelector('.dots').innerHTML = `<div class="counting">${dots(question, true)}</div>`
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return unlit().forEach(row => row.classList.add('lit'))
+  const box = app.querySelector('.counting')
+  const next = () => { const row = box.isConnected && unlit()[0]; if (row) { row.classList.add('lit'); setTimeout(next, 550) } }
+  setTimeout(next, 250)
 }
 
 function endQuiz() {
@@ -360,14 +373,15 @@ function endQuiz() {
     return go(passed ? visitPassed : visitAgain)
   }
   state.rounds++
-  if (kind === 'race') quiz.race = { ms: performance.now() - began, ...G.finishRace(state, performance.now() - began) }
+  const ms = performance.now() - began
+  if (kind === 'race') quiz.race = quiz.dots ? { ms, untimed: true } : { ms, ...G.finishRace(state, ms) } // no records with dots
   save()
   go(roundOver)
 }
 
 function roundOver() {
   const { round, race, kind } = quiz
-  const time = !race ? '' : race.before === null ? `<p>You took ${secs(race.ms)}. That is your time to beat.</p>`
+  const time = !race ? '' : race.untimed ? `<p>You took ${secs(race.ms)}.</p>` : race.before === null ? `<p>You took ${secs(race.ms)}. That is your time to beat.</p>`
     : race.isBest ? `<p>New best! ${secs(race.ms)}. Your old best was ${secs(race.before)}.</p>`
     : `<p>You took ${secs(race.ms)}. Your best is still ${secs(race.before)}.</p>`
   app.innerHTML = `<div class="moment">${state.cat ? `<div class="hero">${catPicture(state.cat.look, 'happy')}</div>` : ''}<h1>${round.firstTime === round.total ? 'Every one right first time!' : 'Round finished'}</h1>
@@ -439,10 +453,10 @@ function progressMap() {
     const s = square(state, map.op, a, b), here = map.at === `${a},${b}`
     return `<button class="sq s${view.shade(s)} ${here ? 'here' : ''}" data-act="square" data-id="${a},${b}" aria-label="${s.text}">${view.label(s)}</button>`
   }
-  return `<div class="row">${chip('map-op', 'x', map.op === 'x', 'Multiply')}${chip('map-op', '/', map.op === '/', 'Divide')}</div>
+  return `<div class="row">${chip('map-op', 'x', map.op === 'x', 'Multiply')}${chip('map-op', '/', map.op === '/', divides(state.settings) ? 'Divide' : 'Divide (off)')}</div>${!divides(state.settings) && map.op === '/' ? `<p><b>Dividing is switched off.</b> This is what was done before.</p>` : ''}
     <div class="row">${Object.entries(VIEWS).map(([id, v]) => chip('map-view', id, map.view === id, v.name)).join('')}</div>
     <div class="map"><span class="corner">${map.op === 'x' ? '×' : '÷'}</span>${n.map(b => `<span>${b}</span>`).join('')}${n.map(a => `<span class="${activeTables(state).includes(a) ? '' : 'off'}">${a}</span>${n.map(b => cell(a, b)).join('')}`).join('')}</div>
-    <p>${map.op === 'x' ? 'Each square is row times column. 7 × 8 and 8 × 7 are kept as one question, so a table that is off can still fill in.' : 'The row is what you divide by. The column is the answer.'} ${view.note} Row numbers in grey are tables not being asked.</p>
+    <p>${map.op === 'x' ? 'Each square is row times column. 7 × 8 and 8 × 7 are kept as one question, so a table that is off can still fill in.' : 'The row is what you divide by. The column is the answer.'} ${view.note} Row numbers in grey are tables not being asked.${state.settings.young ? ' <b>Young mode is on.</b> Answers given with dots count as practice and towards accuracy, but not towards speed or learned, because counting is not the same as knowing.' : ''}</p>
     <div class="key-row">${view.key.map(([label, name], i) => `<span><i class="sq s${i}">${label}</i>${name}</span>`).join('')}</div>
     ${squareDetails()}`
 }
@@ -488,9 +502,12 @@ function grownups() {
     <p>This device's player ID ends in <b>${device.id.slice(-5)}</b>. Game version <b>${VERSION}</b>.</p>
     <h2>Progress</h2>${progressMap()}${overTime()}
     <h2>Tables to practise</h2><div class="row">${TABLES.choices.map(t => chip('table', t, settings.tables.includes(t))).join('')}</div>
-    <p>Asking now, multiplying and dividing: <b>${activeTables(state).join(', ')}</b>. Every round mixes them.${allOn(settings) ? '' : ' A table that is off is never asked, but its number can still come second, as in 7 × 6 from the 7s.'}</p>
+    <p>Asking now, ${divides(settings) ? 'multiplying and dividing' : 'just multiplying'}: <b>${activeTables(state).join(', ')}</b>. Every round mixes them.${allOn(settings) ? '' : ' A table that is off is never asked, but its number can still come second, as in 7 × 6 from the 7s.'}</p>
+    <h2>Multiply or divide</h2><div class="row">${chip('divide', 'on', divides(settings), 'Multiply and divide')}${chip('divide', 'off', !divides(settings), 'Just multiply')}</div>
+    <h2>Young mode: show dots to count</h2><div class="row">${chip('young', 'off', !settings.young, 'Off')}${chip('young', 'on', !!settings.young, 'On')}</div>
+    <p>Shows 3 × 4 as 3 rows of 4 dots. Coins are the same, but answers given with dots don't count as learned or as a best time, because counting is not the same as knowing. Nothing is lost when it is switched on or off.</p>
     <h2>11s and 12s</h2><div class="row">${[['auto', 'When ready'], ['on', 'On'], ['off', 'Off']].map(([id, l]) => chip('later', id, settings.later === id, l)).join('')}</div>
-    <p>"When ready" adds them once ${TABLES.unlockShare * 100}% of the 2 to 10 tables are learned, and only while all of those are switched on. ${settings.later === 'auto' && state.laterUnlocked && allOn(settings) ? 'They have been unlocked.' : ''}</p>
+    <p>"When ready" adds them once ${TABLES.unlockShare * 100}% of the 2 to 10 tables are learned, and only while all of those are switched on and young mode is off. ${settings.later === 'auto' && state.laterUnlocked && allOn(settings) && !settings.young ? 'They have been unlocked.' : ''}</p>
     ${otherDevice()}
     <h2>Start the whole game again</h2><p>This removes the cat, the coins and everything learned ${sync.on ? 'for this player, on every device' : 'on this device'}. It cannot be undone.</p>
     <div class="row"><button class="btn plain hold" data-hold="restart">Hold to erase and start again</button></div>
@@ -578,6 +595,15 @@ const acts = {
     if (!next.length) return say('Keep at least one table.')
     state.settings.tables = next; save(); keepScroll(grownups)
   },
+  divide: id => { state.settings.divide = id === 'on'; save(); keepScroll(grownups) },
+  young: id => { state.settings.young = id === 'on'; save(); keepScroll(grownups) },
+  // Keeps her place while counting, or skips to the end when the rows are being counted for her
+  'dot-row': (_, row) => {
+    if (row.closest('.counting')) return unlit().forEach(r => r.classList.add('lit'))
+    const on = row.classList.contains('on')
+    for (const r of row.parentNode.children) r.classList.toggle('on', r === row && !on)
+    row.parentNode.classList.toggle('following', !on)
+  },
   'map-op': id => { map = { ...map, op: id }; keepScroll(grownups) },
   'map-view': id => { map.view = id; keepScroll(grownups) },
   square: id => { map.at = map.at === id ? null : id; keepScroll(grownups) },
@@ -601,7 +627,7 @@ app.addEventListener('click', e => {
   const el = e.target.closest('[data-act], [data-key]')
   if (!el || el.disabled) return
   if (el.dataset.key) { if (e.detail === 0) press(el.dataset.key) } // fingers are handled below
-  else acts[el.dataset.act](el.dataset.id)
+  else acts[el.dataset.act](el.dataset.id, el)
 })
 // Number keys act on touch, so fast typing with two thumbs is never lost
 let holdTimer

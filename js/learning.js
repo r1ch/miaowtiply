@@ -1,27 +1,29 @@
 // What the player knows, and which questions to ask next.
 import { ROUND, LEARNED, TABLES, VISIT, KEEP } from './config.js'
-import { factsFor, activeTables, effort, parse, question, tablesOf } from './facts.js'
+import { factsFor, activeTables, divides, effort, parse, question, tablesOf } from './facts.js'
 
 export const isLearned = record => (record?.days.length ?? 0) >= LEARNED.days
 
 // Only a first try counts towards learning. Times are kept silent in the game.
 // seen: every time asked. scored and right: asked and right since those were first counted,
 // which is later than seen for the earliest saves. times: the latest right answers, in ms.
-export function record(state, id, { right, ms, today }) {
+// dots: answered with dots to count, which is good practice but not the same as knowing it. So it
+// adds no time and no day towards learned, and leaves what was already there alone.
+export function record(state, id, { right, ms, today, dots = false }) {
   const r = state.facts[id] ??= { days: [], seen: 0, scored: 0, right: 0, times: [], everRight: false, lastRight: false, quick: false, on: today }
   r.seen++
   r.scored++
   if (right) {
     r.right++
-    r.times = [...r.times, Math.min(Math.round(ms), KEEP.slowestMs)].slice(-KEEP.times)
+    if (!dots) r.times = [...r.times, Math.min(Math.round(ms), KEEP.slowestMs)].slice(-KEEP.times)
   }
   r.lastRight = right
-  r.quick = right && ms < LEARNED.underMs
+  r.quick = right && (dots ? r.quick : ms < LEARNED.underMs)
   r.everRight ||= right
   r.on = today
-  if (r.quick && !isLearned(r) && !r.days.includes(today)) r.days.push(today)
+  if (!dots && r.quick && !isLearned(r) && !r.days.includes(today)) r.days.push(today)
   countToday(state, right, today)
-  if (!state.laterUnlocked && learnedShare(state, TABLES.start) >= TABLES.unlockShare) state.laterUnlocked = true
+  if (!dots && !state.laterUnlocked && learnedShare(state, TABLES.start, divides(state.settings)) >= TABLES.unlockShare) state.laterUnlocked = true
   return r
 }
 
@@ -33,8 +35,8 @@ function countToday(state, right, today) {
   for (const old of days.slice(0, Math.max(0, days.length - KEEP.days))) delete state.daily[old]
 }
 
-export function learnedShare(state, tables) {
-  const ids = factsFor(tables)
+export function learnedShare(state, tables, divide) {
+  const ids = factsFor(tables, divide)
   return ids.filter(id => isLearned(state.facts[id])).length / ids.length
 }
 
@@ -100,7 +102,7 @@ function chooser(tables) {
 
 export function pickRound(state, today, random = Math.random) {
   const tables = activeTables(state)
-  const ids = shuffle(factsFor(tables), random)
+  const ids = shuffle(factsFor(tables, divides(state.settings)), random)
   const rec = id => state.facts[id]
   const oldest = (a, b) => rec(a).on.localeCompare(rec(b).on)
 
@@ -127,19 +129,23 @@ export function pickRound(state, today, random = Math.random) {
   take([...missed, ...building], ROUND.questions)
   cover([...missed, ...building, ...secure, ...learned, ...resting, ...fresh])
 
-  const order = shuffle(chosen, random)
-  // Only possible when grown-ups choose very few tables
-  const pool = [...order]
-  while (order.length < ROUND.questions && pool.length) order.push(pool[order.length % pool.length])
+  return inOrder(chosen, ROUND.questions, random)
+}
+
+// With very few tables there are not enough questions, so go round them again in the same order:
+// that keeps each one as far as possible from its repeat.
+function inOrder(chosen, total, random) {
+  const order = shuffle(chosen, random), pool = [...order]
+  while (order.length < total && pool.length) order.push(pool[order.length % pool.length])
   return order.map(({ id, table }) => question(id, table))
 }
 
 // The home visit asks only what has been practised, favouring ones answered right before.
 export function pickVisit(state, random = Math.random) {
-  const tables = activeTables(state), ids = shuffle(factsFor(tables), random)
+  const tables = activeTables(state), ids = shuffle(factsFor(tables, divides(state.settings)), random)
   const { chosen, take } = chooser(tables)
   take(ids.filter(id => state.facts[id]?.everRight), VISIT.questions)
   take(ids.filter(id => state.facts[id] && !state.facts[id].everRight), VISIT.questions)
   take(ids.filter(id => !state.facts[id]), VISIT.questions)
-  return shuffle(chosen, random).map(({ id, table }) => question(id, table))
+  return inOrder(chosen, VISIT.questions, random)
 }
