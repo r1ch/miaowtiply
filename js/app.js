@@ -1,11 +1,11 @@
 // The screens. Rules live in game.js, round.js and learning.js.
-import { HOME_ITEMS, EXTRAS, CARE, CATS, NAME_IDEAS, NAME_LENGTH, VISIT, VISITOR, TABLES, LEARNED, ONLINE } from './config.js'
+import { HOME_ITEMS, EXTRAS, CARE, SUPPLIES, CLUMPS, CATS, NAME_IDEAS, NAME_LENGTH, VISIT, VISITOR, TABLES, LEARNED, ONLINE } from './config.js'
 import * as G from './game.js'
 import { createRound } from './round.js'
 import { record, pickRound, pickVisit, isLearned } from './learning.js'
 import { parse, activeTables, allOn, divides } from './facts.js'
 import { dots } from './dots.js'
-import { room, spot, places, itemIcon, visitor, coin, paw } from './art.js'
+import { room, spot, places, bagPicture, clumpPicture, trayPicture, bowlPicture, itemIcon, visitor, coin, paw } from './art.js'
 import { catPicture, liveCat } from './cat.js'
 import { deviceStore, findId, isBlank } from './save.js'
 import { createSync } from './sync.js'
@@ -23,6 +23,7 @@ let quiz = null          // the round, race or visit being played
 let picked = null        // { look, name } while choosing a cat
 let show = place         // the screen on display
 let pet = null           // the living cat on it, at home
+let hands = null         // 'feed' or 'litter' while doing that job by hand, in place of the panel
 
 const today = () => G.dayOf(new Date())
 function save() {
@@ -36,7 +37,7 @@ const price = n => n ? `<span class="price">${coin}${num(n)}</span>` : 'Free'
 const secs = ms => `${(ms / 1000).toFixed(1)} seconds`
 const fact = q => { const { a, b, division } = parse(q.id); return division ? `${a * b} ÷ ${a} = ${b}` : `${q.text} = ${q.answer}` }
 
-function go(screen) { sayBox.classList.remove('show'); pet = null; show = screen; show() }
+function go(screen) { sayBox.classList.remove('show'); pet = hands = null; show = screen; show() }
 let sayTimer
 function say(text, fromVisitor) {
   sayBox.innerHTML = `${fromVisitor ? visitor : ''}<span>${esc(text)}</span>`
@@ -70,7 +71,7 @@ const sync = createSync({
 
 const updater = createUpdater({
   current: VERSION, page: location.pathname + location.search, memory: sessionStorage,
-  isSafe: () => show === place || show === stuck,
+  isSafe: () => show === place && !hands || show === stuck,
   beforeReload: save, reload: () => location.reload()
 })
 const awake = () => !document.hidden && navigator.onLine
@@ -120,7 +121,7 @@ addEventListener('online', () => { updater.check(); if (!quiz) sync.pull() })
 
 // ---- Home, before and after the cat ----
 
-function place(justBought) {
+function place(justBought, pour) {
   const scroll = app.querySelector('.panel')?.scrollTop ?? 0
   const caring = state.stage === 'care', cat = state.cat
   const now = caring && G.catToday(state, today())
@@ -130,15 +131,16 @@ function place(justBought) {
     <header class="top"><h1>${caring ? esc(cat.name) : 'Miaowtiply'}</h1><span class="purse price">${coin}${num(state.coins)}</span>
       <button class="gear" data-act="gate" aria-label="Grown-ups"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></header>
     <div class="scene">${room({
-      items: state.stage === 'home' ? state.items : [...state.items, 'certificate'], justBought, done: now?.done, label: caring ? `Your home, with ${esc(cat.name)}` : 'Your home',
+      items: state.stage === 'home' ? state.items : [...state.items, 'certificate'], justBought, done: now?.done, clumps: caring ? G.clumpsLeft(state, today()) : 0, pour, label: caring ? `Your home, with ${esc(cat.name)}` : 'Your home',
       cat: caring && { look: cat.look, level, lap, shiny: now.shiny }
     })}${caring && roaming(level) && !lap && state.items.includes('feather') ? `<button class="toy" data-act="feather" aria-label="Play with the feather">${itemIcon('feather')}</button>` : ''}</div>
-    <div class="panel">${caring ? carePanel(now) : state.stage === 'choose' ? savingPanel() : homePanel()}</div></div>`
+    <div class="panel">${caring ? (hands ? byHand() : carePanel(now)) : state.stage === 'choose' ? savingPanel() : homePanel()}</div></div>`
   app.querySelector('.panel').scrollTop = scroll
   const layer = app.querySelector('#cat')
   const free = layer && roaming(level) && !lap && places(state.items), was = free && pet?.place in free ? pet.place : 'rug', back = !pet
   pet = layer && liveCat(layer, { look: cat.look, ...spot({ level, lap }), ...free && { places: free, place: was, at: free[was], rest: free[was].rest ?? 'sit' }, onact: did => SAYS[did] && say(SAYS[did](level).replace('{cat}', cat.name)) })
   if (!free) return
+  if (free[was].quiet) pet.go('rug')
   if (justBought === 'feather') pet.toy(true)
   else if (justBought in free) pet.go(justBought) // straight onto its new thing
   else if (back) pet.play(now.hungry || Math.random() < .5 ? 'hello' : 'nuzzle', true)
@@ -243,22 +245,51 @@ function ready(justBought) {
 
 function carePanel(now) {
   const { cat } = state, name = esc(cat.name)
-  const job = (id, label, doneLabel) => {
-    const cost = G.jobCost(state, id), short = state.coins < cost
-    return now.done[id] ? `<button class="job done" disabled>${doneLabel}</button>`
-      : `<button class="job ${short ? 'short' : ''}" data-act="job" data-id="${id}">${label}<span>${id === 'feed' && cat.meals ? `${cat.meals} in the bag` : price(cost)}</span></button>`
-  }
+  const day = today(), clumps = G.clumpsLeft(state, day)
+  const job = (id, label, doneLabel, detail, act = 'job', arg = id) => now.done[id] ? `<button class="job done" disabled>${doneLabel}</button>`
+    : `<button class="job" data-act="${act}" data-id="${arg}">${label}<span>${detail}</span></button>`
+  const from = (id, kind, label, doneLabel, detail) => G.usesLeft(state, kind) || clumps && id === 'litter'
+    ? job(id, label, doneLabel, detail, 'hands') : job(id, label, doneLabel, `Get more ${kind}`, 'cupboard', '')
   const mood = now.hungry ? `${name} is so happy to see you! And ready for a meal.` : now.level.text.replace('{cat}', name)
   const vet = now.vet === 'due'
     ? `<div class="news"><span>It is time for ${name}'s check-up at the vet.</span><button class="btn" data-act="vet" ${state.coins < CARE.vet.price ? 'disabled' : ''}>Go ${price(CARE.vet.price)}</button></div>`
     : now.vet === 'soon' ? `<div class="news"><span>Vet check-up in ${now.vetIn} ${now.vetIn === 1 ? 'day' : 'days'}. It costs ${CARE.vet.price} coins.</span></div>` : ''
   return `<p>${mood}</p>
-    <div class="jobs">${job('water', 'Fresh water', 'Water is fresh')}${job('feed', 'Feed', 'Fed today')}${job('litter', 'Clean litter', 'Litter is clean')}</div>
+    <div class="jobs">${job('water', 'Fresh water', 'Water is fresh', 'Free')}${from('feed', 'food', 'Feed', 'Fed today', uses('food'))}${from('litter', 'litter', clumps ? 'Scoop the tray' : 'Top up the tray', 'Tray is clean', clumps ? `${clumps} to scoop` : uses('litter'))}</div>
+    <button class="cupboard" data-act="cupboard" aria-label="Cupboard: ${uses('food')} and ${uses('litter')} left">${['food', 'litter'].map(kind => {
+      const low = G.runningOut(state, kind, day)
+      return `<span class="${low ? 'low' : ''}"><span class="bags">${bags(kind)}</span><span>${uses(kind)}<small>${low ? `${low === 'out' ? 'No' : 'Nearly out of'} ${kind}` : 'in the cupboard'}</small></span></span>`
+    }).join('')}</button>
     ${vet}${tracker()}${plays()}<h2>Treats for ${name}</h2>
     ${shop(EXTRAS, `<li><button class="thing ${now.shiny ? 'have' : state.coins >= CARE.groom.price ? 'can' : ''}" data-act="groom" ${now.shiny ? 'disabled' : ''}>
       <svg viewBox="0 0 60 52" aria-hidden="true"><rect x="6" y="8" width="48" height="16" rx="8" fill="#7C6BB0"/><path d="M12 24v16M20 24v16M28 24v16M36 24v16M44 24v16" stroke="#43386B" stroke-width="4" stroke-linecap="round"/></svg>
       <span>Grooming<small>${now.shiny ? 'Lovely and shiny' : 'Brushed until shiny'}</small></span>${now.shiny ? '' : price(CARE.groom.price)}</button></li>`)}`
 }
+
+// ---- The cupboard, and the jobs done by hand ----
+
+const uses = kind => { const n = G.usesLeft(state, kind); return `${n} ${SUPPLIES[kind].use}${n === 1 ? '' : 's'}` }
+const bags = kind => state.cat.supplies[kind].map(bag => bagPicture(kind, bag)).join('')
+
+function cupboard() {
+  const full = kind => state.cat.supplies[kind].length >= SUPPLIES.maxBags
+  app.innerHTML = `<div class="moment store"><div class="row"><h1>Cupboard</h1><div class="purse-line price">${coin}${num(state.coins)}</div></div><div class="shelves">${['food', 'litter'].map(kind => `<div class="shelf">
+      <h2>${SUPPLIES[kind].name}</h2><div class="bags">${bags(kind) || '<i>Empty</i>'}</div><p>${uses(kind)} left</p>
+      ${full(kind) ? '<p>This shelf is full.</p>' : SUPPLIES[kind].bags.map(b => `<button class="thing ${state.coins >= b.price ? 'can' : ''}" data-act="bag" data-id="${kind} ${b.id}">${bagPicture(kind, { of: 1, left: 1 })}
+        <span>${b.id === 'big' ? 'Big bag' : 'Small bag'}<small>${b.uses} ${SUPPLIES[kind].use}s</small></span>${price(b.price)}</button>`).join('')}</div>`).join('')}</div>
+    <div class="row">${state.coins < SUPPLIES.food.bags[0].price ? `<button class="btn go" data-act="practise">${paw} Play a round for coins</button>` : ''}<button class="btn plain" data-act="home">Back to ${esc(state.cat.name)}</button></div></div>`
+}
+
+const SPOTS = [[22, 34], [52, 28], [80, 40], [36, 70], [68, 74]]
+function byHand() {
+  const back = '<button class="btn plain" data-act="put-down">Back</button>'
+  if (hands === 'feed') return `<div class="hands"><h2>Tip the food into the bowl</h2><div class="pouring"><span class="bowl">${bowlPicture}</span><button class="tip" data-act="job" data-id="feed" data-drag aria-label="Tip the food into the bowl">${bagPicture('food', state.cat.supplies.food[0])}</button></div>${back}</div>`
+  const left = G.clumpsLeft(state, today()), bag = state.cat.supplies.litter[0]
+  return `<div class="hands"><h2>${left ? 'Tap each clump to scoop it out' : bag ? 'All scooped! Now top it up' : 'All scooped! Now it needs fresh litter'}</h2>
+    <div class="tray">${trayPicture}${SPOTS.slice(0, left).map(([x, y]) => `<button class="clump" data-act="scoop" style="left:${x}%;top:${y}%" aria-label="Scoop this clump">${clumpPicture}</button>`).join('')}</div>
+    <div class="row">${left ? '' : bag ? `<button class="btn go top-up" data-act="job" data-id="litter">${bagPicture('litter', bag)} Tip in fresh litter</button>` : '<button class="btn go" data-act="cupboard">Get more litter</button>'}${back}</div></div>`
+}
+const redraw = () => { app.querySelector('.panel').innerHTML = byHand() }
 
 const SAYS = { stroke: level => PET[level], boop: () => 'Boop!', tummy: () => '{cat} loves a tummy rub.', knead: () => 'Purrrrrr.', meow: () => 'Miaow!', wake: () => 'Hello, {cat}!' }
 const PET = { hiding: 'Two eyes blink at you.', peeking: '{cat} sniffs your hand.', out: '{cat} rubs against your leg.', purring: 'Purrrrrr.', lap: 'Purrrrrr. {cat} is very happy.' }
@@ -573,13 +604,31 @@ const acts = {
   job: id => {
     const before = G.trustLevel(state.cat.trust).id, hungry = G.catToday(state, today()).hungry
     const result = G.doJob(state, id, today())
-    if (!result) return say('Play a round to earn more coins.')
-    save(); place()
-    pet?.go('rug', { water: 'drink', feed: 'eat', litter: 'dance' }[id])
+    if (!result) return
+    hands = null
+    save(); place(null, id === 'feed')
+    if (id === 'litter') pet?.go('litter')
+    else pet?.go('rug', id === 'feed' ? ['pour', 'eat'] : 'drink')
     const level = G.trustLevel(state.cat.trust)
     if (level.id !== before) say(level.text.replace('{cat}', state.cat.name))
     else if (result.trusted) say(`${state.cat.name} trusts you a little more today.`)
     else if (id === 'feed' && hungry) say(`${state.cat.name} feels much better.`)
+  },
+  hands: id => {
+    hands = id; redraw()
+    app.querySelector('.panel').scrollTop = 0
+    if (id === 'litter') pet?.go(G.clumpsLeft(state, today()) > CLUMPS.usual ? 'tray' : 'rug', G.clumpsLeft(state, today()) > CLUMPS.usual ? undefined : 'sniff')
+  },
+  'put-down': () => { hands = null; place() },
+  scoop: () => {
+    if (!G.scoop(state, today())) return
+    save(); redraw(); app.querySelector('.mess')?.lastElementChild?.remove()
+  },
+  cupboard: () => go(cupboard),
+  bag: id => {
+    const [kind, size] = id.split(' ')
+    if (!G.buyBag(state, kind, size)) return say('Play a round to earn more coins.')
+    save(); keepScroll(cupboard)
   },
   vet: () => { if (G.vet(state, today())) { save(); place(); say(`All healthy! Well done, ${state.cat.name}.`) } },
   groom: () => { if (!G.groom(state, today())) return say('Play a round to earn more coins.'); save(); place(); pet?.go('rug', 'brush'); say(`${state.cat.name} looks wonderful.`) },
@@ -623,9 +672,34 @@ function keepScroll(screen) {
   app.firstElementChild.scrollTop = top
 }
 
+// Dragging the food bag: it follows the finger, and tips when let go near the bowl. A tap works too.
+let dragged = null
+app.addEventListener('pointerdown', e => {
+  const el = e.target.closest('[data-drag]')
+  if (!el) return
+  dragged = { el, x: e.clientX, y: e.clientY, far: false }
+  el.setPointerCapture(e.pointerId)
+})
+app.addEventListener('pointermove', e => {
+  if (!dragged?.el.isConnected || dragged.done) return
+  const dx = e.clientX - dragged.x, dy = e.clientY - dragged.y
+  if (Math.hypot(dx, dy) > 12) dragged.far = true
+  if (dragged.far) dragged.el.style.transform = `translate(${dx}px, ${dy}px)`
+})
+const drop = () => {
+  if (!dragged?.far || dragged.done) return
+  dragged.done = true
+  const a = dragged.el.getBoundingClientRect(), b = app.querySelector('.bowl')?.getBoundingClientRect()
+  dragged.el.style.transform = ''
+  if (b && a.left < b.right && a.right > b.left && a.top < b.bottom) acts.job('feed')
+}
+app.addEventListener('pointerup', drop)
+app.addEventListener('pointercancel', () => { if (dragged) { dragged.el.style.transform = ''; dragged = null } })
+
 app.addEventListener('click', e => {
   const el = e.target.closest('[data-act], [data-key]')
   if (!el || el.disabled) return
+  if (e.detail && el.hasAttribute('data-drag') && dragged?.far) return // it was dragged, not tapped
   if (el.dataset.key) { if (e.detail === 0) press(el.dataset.key) } // fingers are handled below
   else acts[el.dataset.act](el.dataset.id, el)
 })

@@ -4,7 +4,7 @@
 // `migrations` and adding a fixture in test/fixtures. See CLAUDE.md.
 import { newGame } from './game.js'
 
-export const SCHEMA = 4
+export const SCHEMA = 5
 
 // Each step takes a save from that schema to the next one, and keeps any field it does not know.
 const migrations = {
@@ -17,7 +17,14 @@ const migrations = {
   2: s => ({ ...s, version: 3, settings: { ...s.settings, tables: String(s.settings.tables) === '1,2,3,4,5,6,7,8,9,10' ? s.settings.tables.slice(1) : s.settings.tables } }),
   // Saving up for a cat or a big thing was added, with the visitor's letter for those still getting
   // their home ready. Coins earned and rounds are counted from now on. Nothing owned changes.
-  3: s => ({ met: s.stage !== 'home', earned: 0, rounds: 0, goal: null, ...s, version: 4 })
+  3: s => ({ met: s.stage !== 'home', earned: 0, rounds: 0, goal: null, ...s, version: 4 }),
+  // Food and litter now come in bags. Meals that were left stay, in the bag they were in, and the
+  // tray gets its free first bag. Jobs already done today stay done.
+  4: s => {
+    if (!s.cat) return { ...s, version: 5 }
+    const { meals, ...cat } = s.cat
+    return { ...s, version: 5, cat: { scoop: null, ...cat, supplies: { food: meals > 0 ? [{ of: Math.max(4, meals), left: meals }] : [], litter: [{ of: 4, left: 4 }] } } }
+  }
 }
 
 export class SaveProblem extends Error {

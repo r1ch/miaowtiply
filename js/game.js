@@ -1,8 +1,8 @@
 // The rules of the home, the visit and the cat. Each action changes the state and says if it worked.
-import { HOME_ITEMS, VISIT, CARE, EXTRAS, TRUST, TABLES, CATS, NAME_LENGTH } from './config.js'
+import { HOME_ITEMS, VISIT, CARE, SUPPLIES, CLUMPS, EXTRAS, TRUST, TABLES, CATS, NAME_LENGTH } from './config.js'
 
 export const newGame = () => ({
-  version: 4, // the save's shape: see save.js
+  version: 5, // the save's shape: see save.js
   stage: 'home', // home -> choose -> care
   met: false, // has the visitor's first letter been shown?
   coins: 0,
@@ -73,6 +73,8 @@ export function finishVisit(state, rightAnswers) {
   return passed
 }
 
+const firstBag = () => ({ of: SUPPLIES.firstBag, left: SUPPLIES.firstBag })
+
 export const cleanName = name => String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, NAME_LENGTH).trim()
 
 export function adopt(state, look, name, today) {
@@ -81,8 +83,8 @@ export function adopt(state, look, name, today) {
   if (state.stage !== 'choose' || !name || !chosen || !pay(state, priceOf(state, chosen))) return false
   state.goal = null
   state.cat = {
-    look, name, adopted: today, trust: 0, meals: CARE.mealsInFirstBag,
-    fed: null, watered: null, cleaned: null, caredFor: null,
+    look, name, adopted: today, trust: 0, supplies: { food: [firstBag()], litter: [firstBag()] },
+    fed: null, watered: null, cleaned: null, caredFor: null, scoop: null, // scoop: { day, left } once scooping has begun
     vetDue: addDays(today, CARE.vet.everyDays), groomed: null
   }
   state.stage = 'care'
@@ -90,16 +92,55 @@ export function adopt(state, look, name, today) {
 }
 
 const JOBS = { feed: 'fed', water: 'watered', litter: 'cleaned' }
+const NEEDS = { feed: 'food', litter: 'litter' } // what each job uses up
 
-export const jobCost = (state, job) =>
-  job === 'feed' ? (state.cat.meals > 0 ? 0 : CARE.food) : job === 'litter' ? CARE.litter : 0
+// ---- Food and litter. Bags are { of, left }, and the one being used is first. ----
+
+export const usesLeft = (state, kind) => state.cat.supplies[kind].reduce((n, bag) => n + bag.left, 0)
+
+export function buyBag(state, kind, size) {
+  const bags = state.cat?.supplies[kind], bag = SUPPLIES[kind]?.bags?.find(b => b.id === size)
+  if (!bags || !bag || bags.length >= SUPPLIES.maxBags || !pay(state, bag.price)) return false
+  bags.push({ of: bag.uses, left: bag.uses })
+  return true
+}
+
+function useOne(state, kind) {
+  const bags = state.cat.supplies[kind]
+  if (!bags.length) return false
+  if (--bags[0].left <= 0) bags.shift()
+  return true
+}
+
+// null while there is plenty, 'last' when there will be none for tomorrow, 'out' when a job is waiting for it
+export function runningOut(state, kind, today) {
+  const field = JOBS[Object.keys(NEEDS).find(job => NEEDS[job] === kind)], left = usesLeft(state, kind), waiting = state.cat[field] !== today
+  return waiting && !left ? 'out' : left - waiting <= 0 ? 'last' : null
+}
+
+// ---- The litter tray: scoop every clump, which is free, then top it up ----
+
+export function clumpsLeft(state, today) {
+  const { cat } = state
+  if (cat.cleaned === today) return 0
+  if (cat.scoop?.day === today) return cat.scoop.left
+  const missed = Math.max(0, daysBetween(cat.cleaned ?? cat.adopted, today) - 1)
+  return Math.min(CLUMPS.most, CLUMPS.usual + missed)
+}
+
+export function scoop(state, today) {
+  const left = state.cat ? clumpsLeft(state, today) : 0
+  if (!left) return false
+  state.cat.scoop = { day: today, left: left - 1 }
+  return true
+}
 
 // Returns false, or { trusted: true } when this job completes the day's care
 export function doJob(state, job, today) {
   const { cat } = state, field = JOBS[job]
   if (!cat || !field || cat[field] === today) return false
-  if (!pay(state, jobCost(state, job))) return false
-  if (job === 'feed' && cat.meals > 0) cat.meals--
+  if (job === 'litter' && clumpsLeft(state, today)) return false
+  if (NEEDS[job] && !useOne(state, NEEDS[job])) return false
   cat[field] = today
   const complete = Object.values(JOBS).every(f => cat[f] === today)
   if (!complete || cat.caredFor === today) return { trusted: false }

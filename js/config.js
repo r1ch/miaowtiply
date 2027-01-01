@@ -37,10 +37,17 @@ export const HOME_ITEMS = [
 export const VISITOR = 'Jo'
 export const VISIT = { questions: 12, pass: 10 }
 
+// Food and litter come in bags. One use a day: a meal, or a top-up after scooping the tray.
+// One good round (150 coins) should always cover both small bags.
+export const SUPPLIES = {
+  maxBags: 3,  // of each kind
+  firstBag: 4, // uses in the free bags that come with the first food and the litter tray
+  food: { name: 'Cat food', use: 'meal', bags: [{ id: 'small', price: 100, uses: 2 }, { id: 'big', price: 200, uses: 5 }] },
+  litter: { name: 'Cat litter', use: 'top-up', bags: [{ id: 'small', price: 50, uses: 2 }, { id: 'big', price: 125, uses: 6 }] }
+}
+export const CLUMPS = { usual: 3, most: 5 } // to scoop each day; a missed day adds one, up to the most
+
 export const CARE = {
-  food: 50,
-  litter: 25,
-  mealsInFirstBag: 4, // the 200-coin bag, at 50 coins a meal
   vet: { price: 300, everyDays: 14, remindDays: 3 },
   groom: { price: 200, shinyDays: 3 }
 }

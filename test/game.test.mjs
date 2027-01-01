@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createRound } from '../js/round.js'
 import { question } from '../js/facts.js'
 import * as G from '../js/game.js'
-import { HOME_ITEMS, CATS } from '../js/config.js'
+import { HOME_ITEMS, CATS, SUPPLIES, ROUND } from '../js/config.js'
 
 const T = '2027-01-01', day = n => G.addDays(T, n)
 const fifteen = () => Array.from({ length: 15 }, (_, i) => question(`2x${i % 9 + 2}`))
@@ -17,7 +17,8 @@ const withCat = (coins = 0) => {
   s.coins = coins
   return s
 }
-const care = (s, d) => ['water', 'feed', 'litter'].map(j => G.doJob(s, j, d))
+const care = (s, d) => { while (G.scoop(s, d)); return ['water', 'feed', 'litter'].map(j => G.doJob(s, j, d)) }
+const stock = s => { for (const k of ['food', 'litter']) s.cat.supplies[k] = [{ of: 99, left: 99 }] }
 
 test('a perfect round pays 150', () => {
   const r = createRound(fifteen())
@@ -84,16 +85,73 @@ test('adopting needs a name and a real cat', () => {
   assert.deepEqual([s.cat.name, s.coins, s.stage, s.cat.trust], ['Sir Fluff', 7, 'care', 0])
 })
 
-test('first bag gives four meals, then food is 50; litter 25; water free', () => {
+test('the first bags give four meals and four top-ups, then a bag is needed; jobs cost no coins', () => {
   const s = withCat(1000)
-  for (let d = 0; d < 4; d++) care(s, day(d))
-  assert.equal(s.coins, 900)
-  care(s, day(4))
-  assert.equal(s.coins, 825)
+  for (let d = 0; d < 4; d++) assert.ok(care(s, day(d)).every(Boolean))
+  assert.deepEqual([s.coins, s.cat.supplies], [1000, { food: [], litter: [] }])
+  assert.deepEqual(care(s, day(4)), [{ trusted: false }, false, false])
+  assert.ok(G.buyBag(s, 'food', 'big') && G.buyBag(s, 'litter', 'small'))
+  assert.deepEqual([s.coins, G.usesLeft(s, 'food'), G.usesLeft(s, 'litter')], [750, 5, 2])
+  assert.deepEqual(G.doJob(s, 'feed', day(4)), { trusted: false })
+  assert.deepEqual(G.doJob(s, 'litter', day(4)), { trusted: true })
+})
+
+test('bag prices, at most three of each, and a round always covers both small bags', () => {
+  const sizes = kind => SUPPLIES[kind].bags.map(b => [b.price, b.uses])
+  assert.deepEqual([sizes('food'), sizes('litter')], [[[100, 2], [200, 5]], [[50, 2], [125, 6]]])
+  assert.ok(SUPPLIES.food.bags[0].price + SUPPLIES.litter.bags[0].price <= ROUND.questions * ROUND.firstTimeCoins)
+  const s = withCat(1000)
+  assert.ok(G.buyBag(s, 'food', 'small') && G.buyBag(s, 'food', 'big'))
+  assert.equal(G.buyBag(s, 'food', 'small'), false)
+  for (const [kind, size] of [['food', 'huge'], ['maxBags', 'small'], ['water', 'small']]) assert.equal(G.buyBag(s, kind, size), false)
+  assert.equal(s.coins, 700)
+  s.coins = 49
+  assert.equal(G.buyBag(s, 'litter', 'small'), false)
+  G.doJob(s, 'feed', T)
+  assert.deepEqual(s.cat.supplies.food.map(b => b.left), [3, 2, 5])
+})
+
+test('every clump is scooped before the top-up, and a half-done tray is remembered that day', () => {
+  const s = withCat(0)
+  assert.equal(G.clumpsLeft(s, T), 3)
+  G.scoop(s, T)
+  assert.equal(G.doJob(s, 'litter', T), false)
+  assert.equal(G.clumpsLeft(structuredClone(s), T), 2)
+  G.scoop(s, T); G.scoop(s, T)
+  assert.equal(G.scoop(s, T), false)
+  assert.ok(G.doJob(s, 'litter', T))
+  assert.deepEqual([G.clumpsLeft(s, T), G.scoop(s, T), G.doJob(s, 'litter', T)], [0, false, false])
+  assert.deepEqual([1, 2, 3, 9, 300].map(d => G.clumpsLeft(s, day(d))), [3, 4, 5, 5, 5])
+})
+
+test('the nearly-out note comes one day ahead', () => {
+  const s = withCat(0), at = (left, d = T) => { s.cat.supplies.food = left ? [{ of: 5, left }] : []; return G.runningOut(s, 'food', d) }
+  assert.deepEqual([at(2), at(1), at(0)], [null, 'last', 'out'])
+  s.cat.fed = T
+  assert.deepEqual([at(1), at(0)], [null, 'last'])
+  assert.equal(at(0, day(1)), 'out')
+})
+
+test('a month of care with missed days: one round a day is plenty, and nothing is ever lost', () => {
+  const s = withCat(0), missed = new Set([5, 6, 7, 15, 22, 23])
+  let spent = 0, before = 0
+  for (let d = 0; d < 31; d++) {
+    if (missed.has(d)) continue
+    const today = day(d)
+    assert.equal(G.catToday(s, today).hungry, missed.has(d - 1))
+    assert.ok(G.clumpsLeft(s, today) <= 5)
+    s.coins += 150
+    for (const kind of ['food', 'litter']) if (G.runningOut(s, kind, today)) { const c = s.coins; assert.ok(G.buyBag(s, kind, 'small')); spent += c - s.coins }
+    assert.ok(care(s, today).every(Boolean))
+    assert.equal(s.cat.trust, ++before)
+    assert.equal(G.catToday(s, today).hungry, false)
+  }
+  assert.equal(s.cat.trust, 31 - missed.size)
+  assert.ok(spent / before <= 75, `${spent / before} coins a day`)
 })
 
 test('trust goes up once per full day and never down', () => {
-  const s = withCat(1000)
+  const s = withCat(1000); stock(s)
   assert.deepEqual(care(s, T).map(r => r.trusted), [false, false, true])
   assert.deepEqual(care(s, T), [false, false, false])
   assert.equal(s.cat.trust, 1)
@@ -113,12 +171,6 @@ test('after missed days one meal fixes hunger, with no backlog', () => {
   G.doJob(s, 'feed', day(9))
   assert.equal(G.catToday(s, day(9)).hungry, false)
   assert.deepEqual([s.coins, s.cat.trust], [coins, trust])
-})
-
-test('a job that costs too much does nothing', () => {
-  const s = withCat(0)
-  assert.equal(G.doJob(s, 'litter', T), false)
-  assert.equal(s.cat.cleaned, null)
 })
 
 test('vet: reminder, then due every 14 days, never stacking', () => {

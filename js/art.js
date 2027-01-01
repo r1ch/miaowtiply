@@ -49,10 +49,26 @@ const PLACES = {
 }
 export const places = items => Object.fromEntries(Object.entries(PLACES).filter(([id]) => id === 'rug' || items.includes(id === 'tray' ? 'litter' : id)))
 
+// ---- Food and litter ----
+
+// A bag with a window that shows how much is left
+const BAGS = { food: ['#F2C14B', '#D99F26', '#8A5A38', '<path d="M28 34q12-15 24 0l8-7v14l-8-7q-12 15-24 0z" fill="#3F86C6"/>'], litter: ['#7FA8D9', '#4F7DB5', '#E9DFC9', '<g fill="#4F7DB5"><ellipse cx="40" cy="39" rx="7" ry="5.5"/><circle cx="31" cy="33" r="3"/><circle cx="37" cy="27" r="3"/><circle cx="43" cy="27" r="3"/><circle cx="49" cy="33" r="3"/></g>'] }
+export function bagPicture(kind, { of, left }) {
+  const [main, dark, inside, badge] = BAGS[kind], h = 36 * left / of
+  return `<svg class="bag" viewBox="0 0 80 110" aria-hidden="true"><path d="M8 12h64l6 92q1 4-4 4H6q-5 0-4-4z" fill="${main}"/><path d="M8 12L5 2l11 5 12-6 12 6 12-6 12 6 11-5-3 10z" fill="${dark}"/><ellipse cx="40" cy="34" rx="25" ry="18" fill="#fff"/>${badge}<rect x="14" y="60" width="52" height="40" rx="7" fill="#fff" stroke="${dark}" stroke-width="3"/><rect x="16" y="${98 - h}" width="48" height="${h}" rx="5" fill="${inside}"/></svg>`
+}
+const clump = (x, y, s = 1) => `<path transform="translate(${x} ${y})scale(${s})" d="M-15 7q-4-10 6-12 3-9 12-5 12-1 11 8 5 8-5 10h-19q-5 0-5-1z" fill="#8A6A48" stroke="#6B4F33" stroke-width="2"/>`
+export const clumpPicture = `<svg viewBox="-22 -18 44 32" aria-hidden="true">${clump(0, 0)}</svg>`
+export const trayPicture = '<svg viewBox="0 0 320 170" preserveAspectRatio="none" aria-hidden="true"><rect x="2" y="2" width="316" height="166" rx="26" fill="#48895F"/><rect x="14" y="13" width="292" height="144" rx="18" fill="#E9DFC9"/><path d="M40 36h10M92 130h12M150 24h10M210 138h12M270 40h10M288 104h8M26 92h8M180 84h8M118 62h8" stroke="#CDBF9F" stroke-width="5" stroke-linecap="round"/></svg>'
+export const bowlPicture = '<svg viewBox="0 0 160 100" aria-hidden="true"><path d="M4 30h152l-22 64q-1 4-6 4H32q-5 0-6-4z" fill="#E4793E"/><ellipse cx="80" cy="30" rx="76" ry="20" fill="#B75B2A"/><ellipse cx="80" cy="32" rx="62" ry="13" fill="#9C4A20"/></svg>'
+// Food falling into the bowl in the room, while the cat watches
+const POUR = `<g class="pour"><g transform="translate(560 420)rotate(-112)scale(.95)"><path d="M-36-48h72l6 96h-84z" fill="#F2C14B"/><path d="M-36-48l-3-10 11 5 12-6 12 6 12-6 12 6 11-5-3 10z" fill="#D99F26"/><ellipse cy="4" rx="24" ry="20" fill="#fff"/></g><g fill="#8A5A38">${[0, 1, 2, 3, 4, 5].map(i => `<circle class="bit" style="animation-delay:${.5 + i * .18}s" cx="${460 + i * 7 % 24}" cy="430" r="6"/>`).join('')}</g></g>`
+
 // cat: { look, level, lap, shiny } or null. The cat gets a layer of its own, so the room is not redrawn as it moves.
-export function room({ items, justBought, cat, done = {}, label }) {
+export function room({ items, justBought, cat, done = {}, clumps = 0, pour, label }) {
   const has = id => items.includes(id), hiding = cat?.level === 'hiding', out = cat && !hiding && cat.level !== 'peeking'
   const drawn = DRAW_ORDER.filter(has).map(id => `<g class="${id === justBought ? 'arrive' : ''}" ${out && !cat.lap && PLACES[id] && !PLACES[id].quiet ? `data-act="use" data-id="${id}"` : ''}>${ITEMS[id]}</g>`).join('')
+  const mess = has('litter') ? `<g class="mess">${[626, 690, 656, 722, 598].slice(0, clumps).map((x, i) => clump(x, 499 + i % 2 * 4, .8)).join('')}</g>` : ''
   const eye = x => `<circle cx="${x}" cy="374" r="12" fill="${COATS[cat.look].eye}"/><ellipse cx="${x}" cy="374" rx="5" ry="10" fill="#111"/><circle cx="${x - 4}" cy="369" r="3" fill="#fff"/>`
   const inCarrier = hiding ? `<g class="cat" data-act="pet"><rect x="70" y="316" width="136" height="110" rx="18" fill="transparent"/><g class="blink">${eye(119)}${eye(157)}</g></g>` : ''
   const bowls = has('bowls') && !cat?.lap ? (out ? ITEMS.bowls : '') + (done.water ? FULL.water : '') + (done.feed ? FULL.feed : '') : ''
@@ -63,8 +79,8 @@ export function room({ items, justBought, cat, done = {}, label }) {
     <rect x="300" y="66" width="200" height="180" rx="8" fill="#fff"/><rect x="314" y="80" width="172" height="152" fill="#8FD0F0"/><path d="M314 232v-34q40-34 84-8 40-28 88-2v44z" fill="#7DBB6B"/><circle cx="452" cy="112" r="17" fill="#FFE07A"/><path d="M400 80v152M314 156h172" stroke="#fff" stroke-width="9"/>
     <rect x="70" y="90" width="130" height="96" rx="6" fill="#B77B4B"/><rect x="82" y="102" width="106" height="72" fill="#FBF0D9"/><g fill="#E2655A"><circle cx="135" cy="146" r="14"/><circle cx="113" cy="132" r="7"/><circle cx="128" cy="121" r="7"/><circle cx="143" cy="121" r="7"/><circle cx="158" cy="132" r="7"/></g>
     <ellipse cx="400" cy="516" rx="220" ry="50" fill="#7C9CCB"/><ellipse cx="400" cy="516" rx="184" ry="38" fill="none" stroke="#DCE8F7" stroke-width="5" stroke-dasharray="18 12"/>
-    ${drawn}${inCarrier}${cat?.lap ? LAP : ''}${cat && !hiding ? '' : bowls}
-  </svg>${cat && !hiding ? `<svg class="over" id="cat" viewBox="0 0 800 600" role="img" aria-label="Your cat"></svg><svg class="over front" viewBox="0 0 800 600" aria-hidden="true">${out && !cat.lap && has('litter') ? TRAY_FRONT : ''}${bowls}${sparkle}</svg>` : ''}`
+    ${drawn}${mess}${inCarrier}${cat?.lap ? LAP : ''}${cat && !hiding ? '' : bowls}
+  </svg>${cat && !hiding ? `<svg class="over" id="cat" viewBox="0 0 800 600" role="img" aria-label="Your cat"></svg><svg class="over front" viewBox="0 0 800 600" aria-hidden="true">${out && !cat.lap && has('litter') ? TRAY_FRONT : ''}${bowls}${pour && !cat.lap ? POUR : ''}${sparkle}</svg>` : ''}`
 }
 
 // Little picture of one item for the shop

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { deviceStore, upgrade, findId, newId, isBlank, SCHEMA } from '../js/save.js'
 import { record } from '../js/learning.js'
-import { newGame, adopt, setGoal } from '../js/game.js'
+import { newGame, adopt, setGoal, usesLeft, clumpsLeft, doJob } from '../js/game.js'
 import { KEEP, TABLES } from '../js/config.js'
 import { factsFor } from '../js/facts.js'
 
@@ -17,6 +17,14 @@ export const box = (entries = {}) => {
 const ID = '11111111-2222-4333-8444-555555555555', GAME = 'miaowtiply-game:' + ID
 const own = (text, more) => box({ 'miaowtiply-player': ID, [GAME]: text, ...more })
 
+// Before schema 5 a cat had a number of meals. After it, food and litter are in bags.
+const asBefore5 = cat => { delete cat.supplies; delete cat.scoop; cat.meals = 3 }
+const withBags = cat => {
+  if (!cat) return cat
+  const { meals, ...rest } = cat
+  return { scoop: null, ...rest, supplies: { food: meals ? [{ of: 4, left: meals }] : [], litter: [{ of: 4, left: 4 }] } }
+}
+
 test('there is a fixture for every schema', () => {
   for (let v = 1; v <= SCHEMA; v++) assert.ok(fixtures.some(f => JSON.parse(f.text).version === v), `schema ${v}`)
 })
@@ -26,13 +34,14 @@ for (const { name, text } of fixtures) {
     test(`${name} upgrades with everything kept${withCat ? ', with a cat and unknown fields' : ''}`, () => {
       const before = JSON.parse(text)
       if (withCat) {
-        if (!before.cat) { before.stage = 'choose'; before.coins += 2500; assert.ok(adopt(before, 'grey', 'Moon', '2027-01-01')) }
+        if (!before.cat) { before.stage = 'choose'; before.coins += 2500; assert.ok(adopt(before, 'grey', 'Moon', '2027-01-01')); if (before.version < 5) asBefore5(before.cat) }
         before.fromTheFuture = { a: 1 }
         before.facts['2x3'].note = 'kept'
       }
       const storage = own(JSON.stringify(before)), state = deviceStore(storage).load()
       assert.equal(state.version, SCHEMA)
-      for (const key of Object.keys(before).filter(k => !['facts', 'version', 'settings'].includes(k))) assert.deepEqual(state[key], before[key], key)
+      for (const key of Object.keys(before).filter(k => !['facts', 'version', 'settings', 'cat'].includes(k))) assert.deepEqual(state[key], before[key], key)
+      assert.deepEqual(state.cat, before.version < 5 ? withBags(before.cat) : before.cat)
       assert.deepEqual(state.settings, { ...before.settings, tables: TABLES.start })
       assert.equal(Object.keys(state.facts).length, Object.keys(before.facts).length)
       for (const [id, fact] of Object.entries(before.facts)) for (const key of Object.keys(fact)) assert.deepEqual(state.facts[id][key], fact[key])
@@ -73,7 +82,17 @@ test('a cat already adopted, and things bought at the old prices, stay at no cos
   const old = { ...JSON.parse(fixtures.find(f => f.name === 'schema-3.json').text), coins: 35 }
   old.items.push('feather', 'perch', 'tree')
   const now = upgrade(old)
-  assert.deepEqual([now.cat, now.items, now.coins, now.goal, now.stage], [old.cat, old.items, 35, null, 'care'])
+  assert.deepEqual([now.cat, now.items, now.coins, now.goal, now.stage], [withBags(old.cat), old.items, 35, null, 'care'])
+})
+
+test('moving to bags keeps every meal, gives litter, and never asks for a job twice in a day', () => {
+  const old = JSON.parse(fixtures.find(f => f.name === 'schema-4.json').text), today = '2027-03-01'
+  for (const meals of [0, 1, 4]) {
+    const now = upgrade({ ...old, cat: { ...old.cat, meals, fed: today, cleaned: today, watered: null, caredFor: null } })
+    assert.deepEqual([usesLeft(now, 'food'), usesLeft(now, 'litter'), clumpsLeft(now, today), now.coins], [meals, 4, 0, old.coins])
+    assert.deepEqual([doJob(now, 'feed', today), doJob(now, 'litter', today)], [false, false])
+    assert.deepEqual(doJob(now, 'water', today), { trusted: true })
+  }
 })
 
 test('having passed the visit without choosing, the cats are there to save up for', () => {
