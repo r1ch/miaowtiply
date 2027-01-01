@@ -4,7 +4,8 @@ import * as G from './game.js'
 import { createRound } from './round.js'
 import { record, pickRound, pickVisit, isLearned } from './learning.js'
 import { parse, activeTables, allOn } from './facts.js'
-import { room, catPortrait, itemIcon, visitor, coin, paw } from './art.js'
+import { room, spot, itemIcon, visitor, coin, paw } from './art.js'
+import { catPicture, liveCat } from './cat.js'
 import { deviceStore, findId, isBlank } from './save.js'
 import { createSync } from './sync.js'
 import { createUpdater } from './update.js'
@@ -96,7 +97,7 @@ async function useOther() {
 function compare() {
   const theirs = other ?? sync.clash
   if (!theirs) return go(place)
-  const card = (title, s, act, label) => `<div class="game"><h2>${title}</h2>${s.cat ? catPortrait(s.cat.look) : ''}
+  const card = (title, s, act, label) => `<div class="game"><h2>${title}</h2>${s.cat ? catPicture(s.cat.look) : ''}
     <p>${s.cat ? esc(s.cat.name) : 'No cat yet'}<br>${num(s.coins)} coins<br>${Object.values(s.facts).filter(isLearned).length} questions learned${s.saved ? `<br>Played ${new Date(s.saved).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}</p>
     <button class="btn" data-act="${act}">${label}</button></div>`
   app.innerHTML = `<div class="moment"><h1>Which game do you want to keep here?</h1>
@@ -127,11 +128,17 @@ function place(justBought) {
       <button class="gear" data-act="gate" aria-label="Grown-ups"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></header>
     <div class="scene">${room({
       items: state.stage === 'home' ? state.items : [...state.items, 'certificate'], justBought, done: now?.done, label: caring ? `Your home, with ${esc(cat.name)}` : 'Your home',
-      cat: caring && { look: cat.look, level, lap, shiny: now.shiny, hungry: now.hungry, mood: ['purring', 'lap'].includes(level) ? 'happy' : 'awake' }
-    })}</div>
+      cat: caring && { look: cat.look, level, lap, shiny: now.shiny }
+    })}${caring && roaming(level) && !lap && state.items.includes('feather') ? `<button class="toy" data-act="feather" aria-label="Play with the feather">${itemIcon('feather')}</button>` : ''}</div>
     <div class="panel">${caring ? carePanel(now) : state.stage === 'choose' ? savingPanel() : homePanel()}</div></div>`
   app.querySelector('.panel').scrollTop = scroll
+  const layer = app.querySelector('#cat')
+  pet = layer && liveCat(layer, { look: cat.look, ...spot({ level, lap }), onact: did => SAYS[did] && say(SAYS[did](level).replace('{cat}', cat.name)) })
 }
+let pet = null // the living cat on screen
+const roaming = level => !['hiding', 'peeking'].includes(level)
+// A cat in place of a still picture on the other screens
+const animate = (box, look, act) => { box.innerHTML = '<svg viewBox="-150 -270 300 290"></svg>'; liveCat(box.firstChild, { look }).play(act) }
 
 const plays = () => `<div class="plays"><button class="btn go" data-act="practise">${paw} Practise</button><button class="btn" data-act="race">Race</button></div>`
 
@@ -145,7 +152,7 @@ const shop = (list, first = '') => `<ul class="list">${first}${list.map(i => {
 // ---- Saving up, for a cat or a big thing ----
 
 const isCat = item => CATS.includes(item)
-const picture = (item, mood) => isCat(item) ? catPortrait(item.id, mood) : itemIcon(item.id)
+const picture = (item, mood) => isCat(item) ? catPicture(item.id, mood) : itemIcon(item.id)
 const bar = ({ have, price }) => `<span class="fill" aria-hidden="true"><i style="width:${have / price * 100}%"></i></span><span>${num(have)} of ${num(price)}</span>`
 
 function goalCard() {
@@ -167,7 +174,7 @@ function bigThing(id) {
 // Where all this is going: home, then the visit, then a cat
 const things = n => `${n} more ${n === 1 ? 'thing' : 'things'}`
 const house = '<svg viewBox="0 0 60 52" aria-hidden="true"><path d="M30 4L4 27h7v21h38V27h7z" fill="#E2655A"/><path d="M11 27h38v21H11z" fill="#F6D9CF"/><path d="M25 32h10v16H25z" fill="#8F5B34"/></svg>'
-const waiting = count => `<div class="waiting" aria-hidden="true">${CATS.slice(0, count).map(c => catPortrait(c.id)).join('')}</div>`
+const waiting = count => `<div class="waiting" aria-hidden="true">${CATS.slice(0, count).map(c => catPicture(c.id)).join('')}</div>`
 
 function goalPath() {
   const needed = G.stillNeeded(state), passed = state.stage !== 'home', goal = G.goalNow(state)
@@ -224,6 +231,7 @@ function carePanel(now) {
       <span>Grooming<small>${now.shiny ? 'Lovely and shiny' : 'Brushed until shiny'}</small></span>${now.shiny ? '' : price(CARE.groom.price)}</button></li>`)}`
 }
 
+const SAYS = { stroke: level => PET[level], boop: () => 'Boop!', tummy: () => '{cat} loves a tummy rub.', knead: () => 'Purrrrrr.', meow: () => 'Miaow!', wake: () => 'Hello, {cat}!' }
 const PET = { hiding: 'Two eyes blink at you.', peeking: '{cat} sniffs your hand.', out: '{cat} rubs against your leg.', purring: 'Purrrrrr.', lap: 'Purrrrrr. {cat} is very happy.' }
 
 // ---- Questions ----
@@ -334,10 +342,11 @@ function roundOver() {
   const time = !race ? '' : race.before === null ? `<p>You took ${secs(race.ms)}. That is your time to beat.</p>`
     : race.isBest ? `<p>New best! ${secs(race.ms)}. Your old best was ${secs(race.before)}.</p>`
     : `<p>You took ${secs(race.ms)}. Your best is still ${secs(race.before)}.</p>`
-  app.innerHTML = `<div class="moment">${state.cat ? `<div class="hero">${catPortrait(state.cat.look, 'happy')}</div>` : ''}<h1>${round.firstTime === round.total ? 'Every one right first time!' : 'Round finished'}</h1>
+  app.innerHTML = `<div class="moment">${state.cat ? `<div class="hero">${catPicture(state.cat.look, 'happy')}</div>` : ''}<h1>${round.firstTime === round.total ? 'Every one right first time!' : 'Round finished'}</h1>
     <div class="big">+${round.coins} ${coin}</div><p>${round.firstTime} of ${round.total} right first time.</p>${time}${goalCard()}
     ${round.missed.length ? `<p>Worth another look:</p><div class="sums">${round.missed.map(q => `<span>${fact(q)}</span>`).join('')}</div>` : ''}
     <div class="row"><button class="btn go" data-act="home">${state.cat ? `Back to ${esc(state.cat.name)}` : 'Back home'}</button><button class="btn" data-act="${kind === 'race' ? 'race' : 'practise'}">Play again</button></div></div>`
+  if (state.cat) animate(app.querySelector('.hero'), state.cat.look, 'joy')
 }
 
 // ---- Home visit ----
@@ -363,22 +372,22 @@ function visitPassed() {
 // ---- Choosing ----
 
 function choose() {
-  const cats = [...CATS].sort((a, b) => a.price - b.price)
-  app.innerHTML = `<div class="moment"><h1>Who will you save up for?</h1><p>You have ${num(state.coins)} coins. You can change your mind any time, and your coins stay yours.</p><div class="cats">${cats.map(c =>
-    `<button class="${state.goal?.id === c.id ? 'on' : ''}" data-act="cat" data-id="${c.id}">${catPortrait(c.id)}${c.look}${price(G.priceOf(state, c))}${state.goal?.id === c.id ? '<small>You are saving for this cat</small>' : ''}</button>`).join('')}</div>
-    <div class="soon"><div class="waiting" aria-hidden="true">${catPortrait('grey')}</div><span>Very special cats are coming soon. You can keep earning and wait for one.</span></div>
+  const cats = special => `<div class="cats ${special ? 'special' : ''}">${CATS.filter(c => !!c.special === special).sort((a, b) => a.price - b.price).map(c =>
+    `<button class="${state.goal?.id === c.id ? 'on' : ''}" data-act="cat" data-id="${c.id}">${catPicture(c.id)}${c.look}${price(G.priceOf(state, c))}${state.goal?.id === c.id ? '<small>You are saving for this cat</small>' : ''}</button>`).join('')}</div>`
+  app.innerHTML = `<div class="moment"><h1>Who will you save up for?</h1><p>You have ${num(state.coins)} coins. You can change your mind any time, and your coins stay yours.</p>${cats(false)}<h2>Very special cats</h2>${cats(true)}
     <button class="btn plain" data-act="home">Back home</button></div>`
 }
 function oneCat(id) {
   const c = CATS.find(c => c.id === id), cost = G.priceOf(state, c), can = state.coins >= cost, saving = state.goal?.id === id
-  app.innerHTML = `<div class="moment side"><div class="hero arrive">${catPortrait(id, 'happy')}</div><div><h1>${c.look}</h1><p>${c.nature}${saving ? ' So happy to see you, and waiting for you here at the adoption centre!' : ''}</p>
+  app.innerHTML = `<div class="moment side"><div class="hero arrive">${catPicture(id, 'happy')}</div><div><h1>${c.look}</h1><p>${c.nature}${saving ? ' So happy to see you, and waiting for you here at the adoption centre!' : ''}</p>
     <div class="big">${price(cost)}</div>${can ? `<p>You have enough! ${left(cost)}</p>` : `<div class="progress">${bar({ have: state.coins, price: cost })}</div>`}
     <div class="row">${can ? `<button class="btn go" data-act="pick" data-id="${id}">Take this cat home</button>` : saving ? '<button class="btn go" data-act="practise">Earn more coins</button>' : `<button class="btn go" data-act="save-for" data-id="${id}">Save up for this one</button>`}
     <button class="btn plain" data-act="meet">${saving ? 'See all the cats' : 'Look at the others'}</button>${saving ? '<button class="btn plain" data-act="home">Back home</button>' : ''}</div></div></div>`
+  animate(app.querySelector('.hero'), id, 'hello')
 }
 function naming() {
-  app.innerHTML = `<div class="moment side"><div class="hero">${catPortrait(picked.look, 'happy')}</div><div>
-    <h1>What is your cat's name?</h1><input id="name" maxlength="${NAME_LENGTH}" aria-label="Cat's name" placeholder="Type or tap a name" autocomplete="off" autocapitalize="words" value="${esc(picked.name)}">
+  app.innerHTML = `<div class="moment side"><div class="hero">${catPicture(picked.look, 'happy')}</div><div>
+    <h1>What is your cat's name?</h1><input id="name" maxlength="${NAME_LENGTH}" aria-label="Cat's name" placeholder="Type or tap a name" autocomplete="off" autocapitalize="words" enterkeyhint="done" value="${esc(picked.name)}">
     <div class="row">${NAME_IDEAS.map(n => `<button class="chip" data-act="name" data-id="${n}">${n}</button>`).join('')}</div>
     <p>${left(G.priceOf(state, CATS.find(c => c.id === picked.look)))}</p>
     <div class="row"><button class="btn go" id="adopt" data-act="adopt" ${G.cleanName(picked.name) ? '' : 'disabled'}>Bring your cat home ${price(G.priceOf(state, CATS.find(c => c.id === picked.look)))}</button><button class="btn plain" data-act="meet">Look again</button></div></div></div>`
@@ -515,18 +524,18 @@ const acts = {
     const result = G.doJob(state, id, today())
     if (!result) return say('Play a round to earn more coins.')
     save(); place()
+    if (pet && roaming(G.trustLevel(state.cat.trust).id) && pet.resting === 'sit') pet.play({ water: 'drink', feed: 'eat', litter: 'hello' }[id])
     const level = G.trustLevel(state.cat.trust)
     if (level.id !== before) say(level.text.replace('{cat}', state.cat.name))
     else if (result.trusted) say(`${state.cat.name} trusts you a little more today.`)
     else if (id === 'feed' && hungry) say(`${state.cat.name} feels much better.`)
   },
   vet: () => { if (G.vet(state, today())) { save(); place(); say(`All healthy! Well done, ${state.cat.name}.`) } },
-  groom: () => { if (!G.groom(state, today())) return say('Play a round to earn more coins.'); save(); place(); say(`${state.cat.name} looks wonderful.`) },
+  groom: () => { if (!G.groom(state, today())) return say('Play a round to earn more coins.'); save(); place(); if (pet?.resting === 'sit') pet.play('joy'); say(`${state.cat.name} looks wonderful.`) },
   pet: () => {
-    app.querySelector('.cat > *')?.parentNode.classList.add('hop')
-    setTimeout(() => app.querySelector('.cat')?.classList.remove('hop'), 450)
     say(PET[G.trustLevel(state.cat.trust).id].replace('{cat}', state.cat.name))
   },
+  feather: () => { if (pet) { pet.toy(!pet.playing); say(pet.playing ? 'Drag the feather about!' : `${state.cat.name} had a lovely time.`) } },
   gate: () => go(gate),
   table: id => {
     const t = Number(id), { tables } = state.settings
@@ -576,6 +585,7 @@ app.addEventListener('input', e => {
   app.querySelector('#adopt').disabled = !G.cleanName(picked.name)
 })
 addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.id === 'name') return e.target.blur() // puts the keyboard away, so the button under it can be seen
   if (show !== askScreen || e.repeat) return
   if (/^\d$/.test(e.key)) press(e.key)
   else if (e.key === 'Backspace') press('del')

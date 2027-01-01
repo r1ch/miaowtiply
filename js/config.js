@@ -63,13 +63,18 @@ export const TRUST = [
 ]
 
 // Anyone already saving for a cat keeps the price they were shown, if it goes up later
+// How each one looks is in coats.js, under the same id. Ids are in saved games: never change one.
 export const CATS = [
-  { id: 'ginger', price: 3000, look: 'Ginger tabby', nature: 'Cheeky. Always first to breakfast.', fur: '#E8924A', dark: '#B9602A', pale: '#FBE3C6', eye: '#4F8A3C', pattern: 'tabby' },
-  { id: 'black', price: 2500, look: 'Black cat', nature: 'Shy and gentle. Loves a quiet cuddle.', fur: '#3B3A48', dark: '#242330', pale: '#4D4C5D', eye: '#F2C14B', pattern: 'plain' },
-  { id: 'grey', price: 2500, look: 'Fluffy grey', nature: 'Sleepy. Naps are a hobby.', fur: '#93A1B3', dark: '#6A788B', pale: '#DCE3EB', eye: '#D9822B', pattern: 'fluffy' },
-  { id: 'calico', price: 4000, look: 'Calico', nature: 'Bossy. Knows exactly what to ask for.', fur: '#FBF6EE', dark: '#D9CDBD', pale: '#FFFFFF', eye: '#5B9A6F', pattern: 'patches' },
-  { id: 'cream', price: 4000, look: 'Cream with dark ears', nature: 'Chatty. Has an opinion on everything.', fur: '#F0E1C8', dark: '#6B4E3D', pale: '#FAF2E3', eye: '#3F86C6', pattern: 'points' },
-  { id: 'tuxedo', price: 3000, look: 'Black and white', nature: 'Brave. Explores every cupboard.', fur: '#34405A', dark: '#222B40', pale: '#FFFFFF', eye: '#8CB84A', pattern: 'tuxedo' }
+  { id: 'ginger', price: 3000, look: 'Ginger tabby', nature: 'Cheeky. Always first to breakfast.' },
+  { id: 'black', price: 2500, look: 'Black cat', nature: 'Shy and gentle. Loves a quiet cuddle.' },
+  { id: 'grey', price: 2500, look: 'Fluffy grey', nature: 'Sleepy. Naps are a hobby.' },
+  { id: 'calico', price: 4000, look: 'Calico', nature: 'Bossy. Knows exactly what to ask for.' },
+  { id: 'cream', price: 4000, look: 'Cream with dark ears', nature: 'Chatty. Has an opinion on everything.' },
+  { id: 'tuxedo', price: 3000, look: 'Black and white', nature: 'Brave. Explores every cupboard.' },
+  { id: 'golden', special: true, price: 5000, look: 'Golden leopard', nature: 'Graceful. Walks as if the floor is a stage.' },
+  { id: 'snowdrop', special: true, price: 6000, look: 'Snow white', nature: 'Calm and kind, with one blue eye and one gold.' },
+  { id: 'moonlight', special: true, price: 7000, look: 'Moonlight', nature: 'Dreamy. Has real stars in that fluffy fur.' },
+  { id: 'candyfloss', special: true, price: 8000, look: 'Candyfloss', nature: 'Sweet as can be. Loves everyone.' }
 ]
 
 export const NAME_IDEAS = ['Biscuit', 'Pickle', 'Moon', 'Waffles', 'Pepper', 'Socks', 'Mango', 'Dot']

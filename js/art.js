@@ -1,65 +1,9 @@
 // All the artwork, drawn here as inline SVG.
-import { CATS } from './config.js'
+import { COATS } from './coats.js'
 
-const INK = '#2B2440'
-const catById = id => CATS.find(c => c.id === id)
-
-// Head centred on 0,0 and about 110 wide
-function head(c, mood = 'awake') {
-  const ears = c.pattern === 'points' || c.pattern === 'tabby' ? c.dark : c.fur
-  const cheeks = c.pattern === 'fluffy' ? `<path d="M-50 2l-16 10 14 4-10 13 20-3zM50 2l16 10-14 4 10 13-20-3z" fill="${c.fur}"/>` : ''
-  const marks = {
-    tabby: `<path d="M0-44v20M-14-42l3 16M14-42l-3 16M-54 2l16 4M-52 15l15 0M54 2l-16 4M52 15l-15 0" stroke="${c.dark}" stroke-width="6" stroke-linecap="round"/>`,
-    patches: `<path d="M-4-45C-34-46-56-24-55 2c14 6 34 2 40-12 5-12 4-24 11-35z" fill="#E59A52"/><path d="M14-44c22 4 38 20 41 42-12 4-26-2-31-13-4-10-4-20-10-29z" fill="#4A4254"/>`,
-    points: `<ellipse cy="12" rx="32" ry="27" fill="${c.dark}" opacity=".8"/>`,
-    tuxedo: `<path d="M0-22c5 14 10 20 24 27 8 20-8 37-24 37S-32 25-24 5C-10-2-5-8 0-22z" fill="${c.pale}"/>`
-  }[c.pattern] ?? ''
-  const muzzle = ['tabby', 'fluffy', 'plain'].includes(c.pattern) ? `<ellipse cy="21" rx="23" ry="16" fill="${c.pale}"/>` : ''
-  const eye = x => mood === 'happy' || mood === 'asleep'
-    ? `<path d="M${x - 11} ${mood === 'happy' ? 3 : -2}q11 ${mood === 'happy' ? -13 : 11} 22 0" fill="none" stroke="${['black', 'tuxedo'].includes(c.id) ? '#F4EEDD' : INK}" stroke-width="4.5" stroke-linecap="round"/>`
-    : `<g class="blink"><ellipse cx="${x}" cy="-2" rx="11" ry="12.5" fill="${c.eye}"/><ellipse cx="${x}" cy="-2" rx="5" ry="10" fill="${INK}"/><circle cx="${x + 3.5}" cy="-7" r="3" fill="#fff"/></g>`
-  const light = ['plain', 'points'].includes(c.pattern)
-  return `<g>
-    <path d="M-50-14L-48-64-14-42zM50-14L48-64 14-42z" fill="${ears}" stroke="${ears}" stroke-width="6" stroke-linejoin="round"/>
-    <path d="M-43-26l1-24 17 13zM43-26l-1-24-17 13z" fill="#EFA7A7"/>
-    ${cheeks}<ellipse rx="56" ry="46" fill="${c.fur}"/>${marks}${muzzle}
-    ${eye(-24)}${eye(24)}
-    <path d="M-6 11h12l-6 7z" fill="#E98B8F" stroke="#E98B8F" stroke-width="3" stroke-linejoin="round"/>
-    <path d="M0 18v4q-7 9-13 2M0 22q7 9 13 2" fill="none" stroke="${light ? '#E9DDD5' : INK}" stroke-width="3" stroke-linecap="round"/>
-    <path d="M-34 16l-34-5M-34 23l-33 5M34 16l34-5M34 23l33 5" stroke="${light ? '#CFC6D6' : '#8C8296'}" stroke-width="2" stroke-linecap="round"/>
-  </g>`
-}
-
-// Sitting, facing us. Feet on y = 0, about 215 tall.
-function sitting(c, mood) {
-  const stripes = c.pattern === 'tabby' ? `<path d="M-48-62l20 5M-52-42l20 3M48-62l-20 5M52-42l-20 3" stroke="${c.dark}" stroke-width="7" stroke-linecap="round"/>` : ''
-  const patch = c.pattern === 'patches' ? `<path d="M20-104c26 14 36 44 34 66-20 4-34-10-36-28-2-16 2-26 2-38z" fill="#E59A52"/>` : ''
-  const paws = c.pattern === 'points' ? c.dark : ['tuxedo', 'patches'].includes(c.pattern) ? c.pale : c.fur
-  return `<g>
-    <path class="tail" d="M42-16C92-8 104-50 84-78" fill="none" stroke="${c.pattern === 'plain' ? c.fur : c.dark}" stroke-width="19" stroke-linecap="round"/>
-    <path d="M0-124c36 0 62 62 60 98C58-4 40 0 0 0s-58-4-60-26C-62-62-36-124 0-124z" fill="${c.fur}"/>${stripes}${patch}
-    <ellipse cy="-62" rx="25" ry="38" fill="${c.pale}"/>
-    <path d="M-20-44v34M20-44v34" stroke="${c.dark}" stroke-width="3" opacity=".45" stroke-linecap="round"/>
-    <ellipse cx="-21" cy="-8" rx="20" ry="11" fill="${paws}" stroke="${c.dark}" stroke-opacity=".4" stroke-width="2"/>
-    <ellipse cx="21" cy="-8" rx="20" ry="11" fill="${paws}" stroke="${c.dark}" stroke-opacity=".4" stroke-width="2"/>
-    <g transform="translate(0 -146)">${head(c, mood)}</g></g>`
-}
-
-// Curled up on a lap: knees under a blanket at the front of the room
-function onLap(c) {
-  return `<g>
-    <path d="M-190 70c0-70 50-92 100-88 34 2 60 14 90 14s56-12 90-14c50-4 100 18 100 88z" fill="#5B6FA8"/>
-    <path d="M0-4v74M-120-14l-14 84M120-14l14 84" stroke="#4A5C90" stroke-width="5"/>
-    <path d="M-170 32h340" stroke="#F2C14B" stroke-width="7" stroke-dasharray="16 12"/>
-    <ellipse cx="14" cy="-38" rx="98" ry="48" fill="${c.fur}"/>
-    ${c.pattern === 'tabby' ? `<path d="M10-82v22M36-80l-3 20M62-70l-7 18" stroke="${c.dark}" stroke-width="7" stroke-linecap="round"/>` : ''}
-    ${c.pattern === 'patches' ? '<ellipse cx="52" cy="-54" rx="34" ry="22" fill="#E59A52"/>' : ''}
-    <path class="tail" d="M104-28C100 14 30 12-14 4" fill="none" stroke="${c.pattern === 'plain' ? c.pale : c.dark}" stroke-width="19" stroke-linecap="round"/>
-    <g transform="translate(-58 -46) rotate(-7)">${head(c, 'asleep')}</g></g>`
-}
-
-export const catPortrait = (id, mood) =>
-  `<svg viewBox="-110 -222 220 230" aria-hidden="true">${sitting(catById(id), mood)}</svg>`
+// Knees under a blanket, for a cat on your lap
+const LAP = `<g transform="translate(400 530)"><path d="M-190 70c0-70 50-92 100-88 34 2 60 14 90 14s56-12 90-14c50-4 100 18 100 88v400h-380z" fill="#5B6FA8"/>
+  <path d="M0-4v474M-120-14l-14 84v400M120-14l14 84v400" stroke="#4A5C90" stroke-width="5"/><path d="M-170 32h340" stroke="#F2C14B" stroke-width="7" stroke-dasharray="16 12"/></g>`
 
 const ITEMS = {
   garden: `<rect x="28" y="84" width="258" height="354" rx="8" fill="#fff"/><rect x="40" y="96" width="234" height="342" fill="#9AD8F4"/><circle cx="88" cy="134" r="18" fill="#FFE07A"/><g fill="#fff"><ellipse cx="206" cy="132" rx="28" ry="10"/><ellipse cx="190" cy="124" rx="16" ry="10"/></g>
@@ -85,29 +29,28 @@ const FULL = {
 }
 const DRAW_ORDER = ['garden', 'certificate', 'perch', 'tree', 'post', 'carrier', 'food', 'bed', 'litter', 'feather', 'bowls']
 
-// cat: { look, level, mood, lap, shiny, hungry } or null
+// Where the living cat goes, for each level of trust. Hiding has no cat to animate, only eyes in the carrier.
+export const spot = ({ level, lap }) => level === 'hiding' ? null
+  : level === 'peeking' ? { rest: 'peek', shy: true, at: { x: 138, y: 424, scale: .62 } }
+  : lap ? { rest: 'curl', dozy: true, at: { x: 404, y: 530, scale: 1.1 } }
+  : { rest: 'sit', at: { x: 405, y: 522, scale: 1.3 } }
+
+// cat: { look, level, lap, shiny } or null. The cat gets a layer of its own, so the room is not redrawn as it moves.
 export function room({ items, justBought, cat, done = {}, label }) {
-  const c = cat && catById(cat.look)
-  const has = id => items.includes(id)
+  const has = id => items.includes(id), hiding = cat?.level === 'hiding', out = cat && !hiding && cat.level !== 'peeking'
   const drawn = DRAW_ORDER.filter(has).map(id => `<g class="${id === justBought ? 'arrive' : ''}">${ITEMS[id]}</g>`).join('')
-  const inCarrier = c && cat.level === 'hiding' &&
-    `<g class="cat" data-act="pet"><rect x="70" y="316" width="136" height="110" rx="18" fill="transparent"/><g class="blink"><circle cx="120" cy="374" r="11" fill="${c.eye}"/><circle cx="156" cy="374" r="11" fill="${c.eye}"/><ellipse cx="120" cy="374" rx="4" ry="9" fill="#111"/><ellipse cx="156" cy="374" rx="4" ry="9" fill="#111"/></g></g>`
-  const peeking = c && cat.level === 'peeking' &&
-    `<g class="cat" data-act="pet" transform="translate(138 380)">${head(c)}</g>`
-  const out = c && !inCarrier && !peeking && (cat.lap
-    ? `<g class="cat" data-act="pet" transform="translate(400 530)">${onLap(c)}</g>`
-    : `<g class="cat" data-act="pet" transform="translate(405 512)">${sitting(c, cat.mood)}</g>`)
-  const sparkle = out && cat.shiny ? '<g class="sparkle" fill="#FFE07A"><path d="M300 330l6 14 14 6-14 6-6 14-6-14-14-6 14-6zM520 300l5 12 12 5-12 5-5 12-5-12-12-5 12-5zM500 400l4 9 9 4-9 4-4 9-4-9-9-4 9-4z"/></g>' : ''
-  const purr = out && ['purring', 'lap'].includes(cat.level) && !cat.hungry ? '<g class="hearts" fill="#E2557A"><path d="M490 300c-8-14-28-4-20 12l20 20 20-20c8-16-12-26-20-12z"/></g>' : ''
+  const eye = x => `<circle cx="${x}" cy="374" r="12" fill="${COATS[cat.look].eye}"/><ellipse cx="${x}" cy="374" rx="5" ry="10" fill="#111"/><circle cx="${x - 4}" cy="369" r="3" fill="#fff"/>`
+  const inCarrier = hiding ? `<g class="cat" data-act="pet"><rect x="70" y="316" width="136" height="110" rx="18" fill="transparent"/><g class="blink">${eye(119)}${eye(157)}</g></g>` : ''
+  const bowls = has('bowls') && !cat?.lap ? (out ? ITEMS.bowls : '') + (done.water ? FULL.water : '') + (done.feed ? FULL.feed : '') : ''
+  const sparkle = out && cat.shiny ? '<g class="sparkle" fill="#FFE07A"><path d="M270 300l6 14 14 6-14 6-6 14-6-14-14-6 14-6zM540 270l5 12 12 5-12 5-5 12-5-12-12-5 12-5zM530 400l4 9 9 4-9 4-4 9-4-9-9-4 9-4z"/></g>' : ''
   return `<svg class="room" viewBox="0 0 800 600" role="img" aria-label="${label}">
     <rect x="-900" y="-600" width="2600" height="1050" fill="#BFE0DA"/><path d="M-900 60h2600M-900 180h2600M-900 300h2600" stroke="#B2D6CF" stroke-width="26"/>
     <rect x="-900" y="436" width="2600" height="900" fill="#D8A673"/><path d="M-900 482h2600M-900 534h2600" stroke="#C48F5C" stroke-width="3"/><rect x="-900" y="428" width="2600" height="14" fill="#fff"/>
     <rect x="300" y="66" width="200" height="180" rx="8" fill="#fff"/><rect x="314" y="80" width="172" height="152" fill="#8FD0F0"/><path d="M314 232v-34q40-34 84-8 40-28 88-2v44z" fill="#7DBB6B"/><circle cx="452" cy="112" r="17" fill="#FFE07A"/><path d="M400 80v152M314 156h172" stroke="#fff" stroke-width="9"/>
     <rect x="70" y="90" width="130" height="96" rx="6" fill="#B77B4B"/><rect x="82" y="102" width="106" height="72" fill="#FBF0D9"/><g fill="#E2655A"><circle cx="135" cy="146" r="14"/><circle cx="113" cy="132" r="7"/><circle cx="128" cy="121" r="7"/><circle cx="143" cy="121" r="7"/><circle cx="158" cy="132" r="7"/></g>
     <ellipse cx="400" cy="516" rx="220" ry="50" fill="#7C9CCB"/><ellipse cx="400" cy="516" rx="184" ry="38" fill="none" stroke="#DCE8F7" stroke-width="5" stroke-dasharray="18 12"/>
-    ${drawn}${inCarrier || peeking || out || ''}
-    ${has('bowls') && !cat?.lap ? (out ? ITEMS.bowls : '') + (done.water ? FULL.water : '') + (done.feed ? FULL.feed : '') : ''}${sparkle}${purr}
-  </svg>`
+    ${drawn}${inCarrier}${cat?.lap ? LAP : ''}${cat && !hiding ? '' : bowls}
+  </svg>${cat && !hiding ? `<svg class="over" id="cat" viewBox="0 0 800 600" role="img" aria-label="Your cat"></svg><svg class="over front" viewBox="0 0 800 600" aria-hidden="true">${bowls}${sparkle}</svg>` : ''}`
 }
 
 // Little picture of one item for the shop

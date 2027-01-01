@@ -28,7 +28,10 @@ button:focus-visible { outline: 4px solid #F2C14B; outline-offset: 2px; }
 .gear { width: 48px; height: 48px; border-radius: 50%; background: #ffffff1f; color: #fff; display: grid; place-items: center; }
 .gear svg { width: 26px; }
 .room { width: 100%; max-height: 46vh; overflow: visible; }
-.scene { overflow: hidden; min-height: 0; }
+.scene { position: relative; overflow: hidden; min-height: 0; }
+.over { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; } .front { pointer-events: none; }
+#cat { will-change: transform; touch-action: none; }
+.toy { position: absolute; left: 12px; bottom: 12px; width: 68px; height: 68px; padding: 8px; border-radius: 50%; background: #fff; box-shadow: 0 4px 0 var(--line); } .toy svg { width: 100%; height: 100%; }
 .panel { background: var(--paper); overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: var(--gap); touch-action: pan-y; }
 .plays { display: grid; grid-template-columns: 1.6fr 1fr; gap: var(--gap); padding-bottom: 5px; }
 .plays .btn { min-height: 72px; font-size: 23px; }
@@ -57,7 +60,7 @@ button:focus-visible { outline: 4px solid #F2C14B; outline-offset: 2px; }
 .fill { display: block; height: 20px; border-radius: 99px; background: #E4E0F1; overflow: hidden; } .fill i { display: block; height: 100%; min-width: 8px; border-radius: 99px; background: #F2C14B; }
 .progress { width: min(100%, 380px); display: grid; gap: 6px; } .moment .saving-for { max-width: 460px; }
 .thing.saving { border-color: #F2C14B; } .thing-pic svg { width: 100%; height: min(36vh, 260px); }
-.soon { display: flex; align-items: center; gap: 14px; background: #fff; border: 3px dashed var(--line); border-radius: 20px; padding: 8px 18px; max-width: 860px; text-align: left; } .soon .waiting { width: 80px; flex: none; } .soon .waiting svg { filter: brightness(0) opacity(.45); height: 84px; }
+.cats.special { grid-template-columns: repeat(2, 1fr); } .cats.special button { background: #FFF6DA; border-color: #F2D27A; }
 .cats .coin { height: 1.25em; margin: 0; } .cats button .price { justify-content: center; width: 100%; font-size: 20px; } .cats button.on { border-color: #F2C14B; background: #FFF9E8; }
 .award { width: min(56vw, 300px); animation: arrive .7s ease-out; } .party { position: relative; overflow: hidden; }
 .confetti { position: absolute; inset: 0; pointer-events: none; margin: 0 !important; } .confetti i { position: absolute; top: -20px; width: 12px; height: 18px; border-radius: 3px; background: #F2C14B; animation: fall 2.6s linear 2 both; } .confetti i:nth-child(3n) { background: #E27386; } .confetti i:nth-child(3n+1) { background: #4FB0C6; }
@@ -118,7 +121,7 @@ summary { cursor: pointer; padding: 10px 0; } table { border-collapse: collapse;
   .moment.side { flex-direction: row; justify-content: center; gap: 28px; } .moment.side > * { margin: auto 0; }
   #say { left: 28%; max-width: 50vw; } .goal { padding: 6px 10px; gap: 4px; } .step > svg, .step .waiting { height: 42px; }
   .ready-room { width: 46%; flex: none; }
-  .cats svg { height: min(22vh, 170px); }
+  .cats svg { height: min(22vh, 170px); } .cats.special { grid-template-columns: repeat(4, 1fr); }
   .moment { gap: 12px; }
 }
 
@@ -128,10 +131,9 @@ summary { cursor: pointer; padding: 10px 0; } table { border-collapse: collapse;
 @keyframes sway { 50% { transform: rotate(7deg); } }
 @keyframes float { 0% { transform: translateY(10px); opacity: 0; } 40% { opacity: 1; } 100% { transform: translateY(-46px); opacity: 0; } }
 @keyframes fall { to { transform: translateY(110vh) rotate(500deg); } }
-@keyframes hop { 40% { translate: 0 -16px; } }
 .arrive { animation: arrive .6s ease-out; }
 .blink { animation: blink 5s infinite; transform-box: fill-box; transform-origin: center; }
-.tail, .sway { animation: sway 3s ease-in-out infinite; transform-box: fill-box; transform-origin: 0 100%; } .sway { transform-origin: 0 0; }
-.hearts { animation: float 3s ease-out infinite; } .sparkle { animation: float 4s ease-out infinite; }
-.cat { cursor: pointer; } .cat.hop { animation: hop .4s ease-out; }
-@media (prefers-reduced-motion: reduce) { *, *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition: none !important; } .hold.holding::after { animation-duration: 2s !important; } .hearts, .sparkle { animation: none; } }
+.sway { animation: sway 3s ease-in-out infinite; transform-box: fill-box; transform-origin: 0 0; }
+.sparkle { animation: float 4s ease-out infinite; }
+.cat { cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { *, *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition: none !important; } .hold.holding::after { animation-duration: 2s !important; } .sparkle { animation: none; } }

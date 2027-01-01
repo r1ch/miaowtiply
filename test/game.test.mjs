@@ -77,7 +77,7 @@ test('the visit needs the whole home and 10 right, and failing costs nothing', (
 
 test('adopting needs a name and a real cat', () => {
   const s = G.newGame(); s.stage = 'choose'; s.coins = 2507
-  assert.equal(CATS.length, 6)
+  assert.equal(CATS.length, 10)
   assert.equal(G.adopt(s, 'ginger', '   ', T), false)
   assert.equal(G.adopt(s, 'dragon', 'Bob', T), false)
   assert.equal(G.adopt(s, 'black', '  Sir   Fluff ', T), true)
@@ -167,7 +167,7 @@ test('how many things are still needed', () => {
 const approved = coins => Object.assign(G.newGame(), { stage: 'choose', coins })
 
 test('every cat has to be saved up for, and only the price is spent', () => {
-  assert.deepEqual(Object.fromEntries(CATS.map(c => [c.id, c.price])), { ginger: 3000, black: 2500, grey: 2500, calico: 4000, cream: 4000, tuxedo: 3000 })
+  assert.deepEqual(Object.fromEntries(CATS.map(c => [c.id, c.price])), { ginger: 3000, black: 2500, grey: 2500, calico: 4000, cream: 4000, tuxedo: 3000, golden: 5000, snowdrop: 6000, moonlight: 7000, candyfloss: 8000 })
   for (const c of CATS) {
     assert.equal(G.adopt(approved(c.price - 1), c.id, 'Moon', T), false)
     const s = approved(c.price + 20)
