@@ -4,7 +4,7 @@ import * as G from './game.js'
 import { createRound } from './round.js'
 import { record, pickRound, pickVisit, isLearned } from './learning.js'
 import { parse, activeTables, allOn } from './facts.js'
-import { room, spot, itemIcon, visitor, coin, paw } from './art.js'
+import { room, spot, places, itemIcon, visitor, coin, paw } from './art.js'
 import { catPicture, liveCat } from './cat.js'
 import { deviceStore, findId, isBlank } from './save.js'
 import { createSync } from './sync.js'
@@ -20,6 +20,7 @@ let broken = null        // 'newer' or 'unreadable': while set, nothing is ever 
 let quiz = null          // the round, race or visit being played
 let picked = null        // { look, name } while choosing a cat
 let show = place         // the screen on display
+let pet = null           // the living cat on it, at home
 
 const today = () => G.dayOf(new Date())
 function save() {
@@ -33,7 +34,7 @@ const price = n => n ? `<span class="price">${coin}${num(n)}</span>` : 'Free'
 const secs = ms => `${(ms / 1000).toFixed(1)} seconds`
 const fact = q => { const { a, b, division } = parse(q.id); return division ? `${a * b} ÷ ${a} = ${b}` : `${q.text} = ${q.answer}` }
 
-function go(screen) { sayBox.classList.remove('show'); show = screen; show() }
+function go(screen) { sayBox.classList.remove('show'); pet = null; show = screen; show() }
 let sayTimer
 function say(text, fromVisitor) {
   sayBox.innerHTML = `${fromVisitor ? visitor : ''}<span>${esc(text)}</span>`
@@ -133,12 +134,16 @@ function place(justBought) {
     <div class="panel">${caring ? carePanel(now) : state.stage === 'choose' ? savingPanel() : homePanel()}</div></div>`
   app.querySelector('.panel').scrollTop = scroll
   const layer = app.querySelector('#cat')
-  pet = layer && liveCat(layer, { look: cat.look, ...spot({ level, lap }), onact: did => SAYS[did] && say(SAYS[did](level).replace('{cat}', cat.name)) })
+  const free = layer && roaming(level) && !lap && places(state.items), was = free && pet?.place in free ? pet.place : 'rug', back = !pet
+  pet = layer && liveCat(layer, { look: cat.look, ...spot({ level, lap }), ...free && { places: free, place: was, at: free[was], rest: free[was].rest ?? 'sit' }, onact: did => SAYS[did] && say(SAYS[did](level).replace('{cat}', cat.name)) })
+  if (!free) return
+  if (justBought === 'feather') pet.toy(true)
+  else if (justBought in free) pet.go(justBought) // straight onto its new thing
+  else if (back) pet.play(now.hungry || Math.random() < .5 ? 'hello' : 'nuzzle', true)
 }
-let pet = null // the living cat on screen
 const roaming = level => !['hiding', 'peeking'].includes(level)
 // A cat in place of a still picture on the other screens
-const animate = (box, look, act) => { box.innerHTML = '<svg viewBox="-150 -270 300 290"></svg>'; liveCat(box.firstChild, { look }).play(act) }
+const animate = (box, look, act) => { box.innerHTML = '<svg viewBox="-160 -345 320 365"></svg>'; liveCat(box.firstChild, { look }).play(act) }
 
 const plays = () => `<div class="plays"><button class="btn go" data-act="practise">${paw} Practise</button><button class="btn" data-act="race">Race</button></div>`
 
@@ -524,17 +529,18 @@ const acts = {
     const result = G.doJob(state, id, today())
     if (!result) return say('Play a round to earn more coins.')
     save(); place()
-    if (pet && roaming(G.trustLevel(state.cat.trust).id) && pet.resting === 'sit') pet.play({ water: 'drink', feed: 'eat', litter: 'hello' }[id])
+    pet?.go('rug', { water: 'drink', feed: 'eat', litter: 'dance' }[id])
     const level = G.trustLevel(state.cat.trust)
     if (level.id !== before) say(level.text.replace('{cat}', state.cat.name))
     else if (result.trusted) say(`${state.cat.name} trusts you a little more today.`)
     else if (id === 'feed' && hungry) say(`${state.cat.name} feels much better.`)
   },
   vet: () => { if (G.vet(state, today())) { save(); place(); say(`All healthy! Well done, ${state.cat.name}.`) } },
-  groom: () => { if (!G.groom(state, today())) return say('Play a round to earn more coins.'); save(); place(); if (pet?.resting === 'sit') pet.play('joy'); say(`${state.cat.name} looks wonderful.`) },
+  groom: () => { if (!G.groom(state, today())) return say('Play a round to earn more coins.'); save(); place(); pet?.go('rug', 'brush'); say(`${state.cat.name} looks wonderful.`) },
   pet: () => {
     say(PET[G.trustLevel(state.cat.trust).id].replace('{cat}', state.cat.name))
   },
+  use: id => pet?.go(id),
   feather: () => { if (pet) { pet.toy(!pet.playing); say(pet.playing ? 'Drag the feather about!' : `${state.cat.name} had a lovely time.`) } },
   gate: () => go(gate),
   table: id => {

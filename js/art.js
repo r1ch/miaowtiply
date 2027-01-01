@@ -33,12 +33,22 @@ const DRAW_ORDER = ['garden', 'certificate', 'perch', 'tree', 'post', 'carrier',
 export const spot = ({ level, lap }) => level === 'hiding' ? null
   : level === 'peeking' ? { rest: 'peek', shy: true, at: { x: 138, y: 424, scale: .62 } }
   : lap ? { rest: 'curl', dozy: true, at: { x: 404, y: 530, scale: 1.1 } }
-  : { rest: 'sit', at: { x: 405, y: 522, scale: 1.3 } }
+  : { rest: 'sit', at: PLACES.rug }
+
+// Places a cat that is out and about can go, once they are in the home
+const PLACES = {
+  rug: { x: 405, y: 522, scale: 1.3 },
+  bed: { x: 172, y: 520, scale: 1.02, rest: 'curl' },
+  post: { x: 464, y: 464, scale: 1.08, act: 'scratch' },
+  perch: { x: 400, y: 252, scale: .8, rest: 'loaf' },
+  tree: { x: 685, y: 150, scale: .68, rest: 'loaf' }
+}
+export const places = items => Object.fromEntries(Object.entries(PLACES).filter(([id]) => id === 'rug' || items.includes(id)))
 
 // cat: { look, level, lap, shiny } or null. The cat gets a layer of its own, so the room is not redrawn as it moves.
 export function room({ items, justBought, cat, done = {}, label }) {
   const has = id => items.includes(id), hiding = cat?.level === 'hiding', out = cat && !hiding && cat.level !== 'peeking'
-  const drawn = DRAW_ORDER.filter(has).map(id => `<g class="${id === justBought ? 'arrive' : ''}">${ITEMS[id]}</g>`).join('')
+  const drawn = DRAW_ORDER.filter(has).map(id => `<g class="${id === justBought ? 'arrive' : ''}" ${out && !cat.lap && id in PLACES ? `data-act="use" data-id="${id}"` : ''}>${ITEMS[id]}</g>`).join('')
   const eye = x => `<circle cx="${x}" cy="374" r="12" fill="${COATS[cat.look].eye}"/><ellipse cx="${x}" cy="374" rx="5" ry="10" fill="#111"/><circle cx="${x - 4}" cy="369" r="3" fill="#fff"/>`
   const inCarrier = hiding ? `<g class="cat" data-act="pet"><rect x="70" y="316" width="136" height="110" rx="18" fill="transparent"/><g class="blink">${eye(119)}${eye(157)}</g></g>` : ''
   const bowls = has('bowls') && !cat?.lap ? (out ? ITEMS.bowls : '') + (done.water ? FULL.water : '') + (done.feed ? FULL.feed : '') : ''
