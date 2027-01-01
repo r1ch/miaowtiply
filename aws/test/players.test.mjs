@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { summarise, table } from '../players.mjs'
+import { pack } from '../api/pack.mjs'
 import { newGame } from '../../js/game.js'
 import { newId } from '../../js/save.js'
 
@@ -17,4 +18,9 @@ test('players are listed latest first, by the end of their ID only', () => {
   assert.ok(!table([first, second]).includes(a) && !table([first, second]).includes('Moon'))
   assert.equal(summarise(scan, true)[1].player, a)
   assert.equal(table(summarise({ Items: [] })), 'No saved games yet.')
+})
+
+test('compressed games are read too, and rows that are not games are left out', () => {
+  const plain = row(newId(), '2027-01-02T10:00:00.000Z', newGame()), packed = { ...plain, state: { B: pack(plain.state.S).toString('base64') } }
+  assert.deepEqual(summarise({ Items: [packed, { pk: { S: 'day#2027-01-02' } }] }), summarise({ Items: [plain] }))
 })

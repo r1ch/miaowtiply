@@ -1,12 +1,16 @@
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb'
 import { DynamoDBDocumentClient, GetCommand, PutCommand } from '@aws-sdk/lib-dynamodb'
+import { unpack } from './pack.mjs'
 
 // One game = one row: pk 'player#<id>', sk 'game'
 export function dynamo(TableName) {
   const db = DynamoDBDocumentClient.from(new DynamoDBClient({}))
   const key = id => ({ pk: 'player#' + id, sk: 'game' })
   return {
-    read: async id => (await db.send(new GetCommand({ TableName, Key: key(id), ConsistentRead: true }))).Item ?? null,
+    async read(id) {
+      const { Item } = await db.send(new GetCommand({ TableName, Key: key(id), ConsistentRead: true }))
+      return Item ? { ...Item, state: unpack(Item.state) } : null
+    },
     // follows = 0 makes a new row; otherwise the row must still be at that revision
     async write(id, state, follows) {
       try {

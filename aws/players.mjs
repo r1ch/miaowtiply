@@ -1,11 +1,12 @@
 // Turns a DynamoDB scan of saved games into a short table. Used by players.sh.
 import { isLearned } from '../js/learning.js'
+import { unpack } from './api/pack.mjs'
 
 const STAGES = { home: 'Getting home ready', choose: 'Choosing a cat', care: 'Has a cat' }
 
 export function summarise({ Items }, fullIds = false) {
-  return Items.map(({ pk, saved, state }) => {
-    const id = pk.S.replace('player#', ''), game = JSON.parse(state.S), facts = Object.values(game.facts)
+  return Items.filter(({ pk }) => pk.S.startsWith('player#')).map(({ pk, saved, state }) => {
+    const id = pk.S.replace('player#', ''), game = JSON.parse(unpack(state.S ?? Buffer.from(state.B, 'base64'))), facts = Object.values(game.facts)
     const days = [...Object.keys(game.daily ?? {}), ...facts.flatMap(f => [f.on, ...f.days])].sort()
     return {
       player: fullIds ? id : id.slice(-5),
