@@ -179,7 +179,7 @@ function bigThing(id) {
 // Where all this is going: home, then the visit, then a cat
 const things = n => `${n} more ${n === 1 ? 'thing' : 'things'}`
 const house = '<svg viewBox="0 0 60 52" aria-hidden="true"><path d="M30 4L4 27h7v21h38V27h7z" fill="#E2655A"/><path d="M11 27h38v21H11z" fill="#F6D9CF"/><path d="M25 32h10v16H25z" fill="#8F5B34"/></svg>'
-const waiting = count => `<div class="waiting" aria-hidden="true">${CATS.slice(0, count).map(c => catPicture(c.id)).join('')}</div>`
+const waiting = count => `<div class="waiting" aria-hidden="true">${CATS.slice(0, count).map(c => catPicture(c.id, 'face')).join('')}</div>`
 
 function goalPath() {
   const needed = G.stillNeeded(state), passed = state.stage !== 'home', goal = G.goalNow(state)

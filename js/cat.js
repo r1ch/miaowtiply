@@ -262,9 +262,9 @@ const still = (base, more) => ({ ...POSES[base], sway: 0, beat: 0, ...more })
 const coatOf = look => typeof look === 'string' ? COATS[look] : look
 
 // A still picture, for cards and headings
-export const MOODS = { awake: ['sit'], happy: ['sit', { happy: 1, blush: 1 }], asleep: ['curl'], loaf: ['loaf'] }
+export const MOODS = { awake: ['sit'], face: ['sit', { tl: .3 }], happy: ['sit', { happy: 1, blush: 1 }], asleep: ['curl'], loaf: ['loaf'] }
 export const catPicture = (look, mood = 'awake', wear = 'none') =>
-  `<svg viewBox="${mood === 'asleep' ? '-124 -140 248 164' : '-120 -240 240 254'}" aria-hidden="true">${markup(coatOf(look), wear, still(...MOODS[mood]))}</svg>`
+  `<svg viewBox="${mood === 'asleep' ? '-124 -140 248 164' : mood === 'face' ? '-82 -240 164 142' : '-120 -240 240 254'}" aria-hidden="true">${markup(coatOf(look), wear, still(...MOODS[mood]))}</svg>`
 
 // ---- A living cat ----
 // svg: an empty <svg> with its viewBox set. It stops by itself when the svg leaves the page.

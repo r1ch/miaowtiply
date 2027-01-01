@@ -70,10 +70,25 @@ export const itemIcon = id => `<svg viewBox="${BOX[id]}" aria-hidden="true">${IT
 export const coin = '<svg class="coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#D99F26"/><circle cx="12" cy="12" r="8.5" fill="#FFD25E"/><g fill="#B97D12"><ellipse cx="12" cy="14.5" rx="3.6" ry="2.8"/><circle cx="7.6" cy="11.4" r="1.5"/><circle cx="10.4" cy="8.8" r="1.5"/><circle cx="13.6" cy="8.8" r="1.5"/><circle cx="16.4" cy="11.4" r="1.5"/></g></svg>'
 export const paw = '<svg class="paw" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><ellipse cx="12" cy="16" rx="6" ry="4.8"/><circle cx="4.8" cy="10.8" r="2.5"/><circle cx="9.3" cy="6.4" r="2.5"/><circle cx="14.7" cy="6.4" r="2.5"/><circle cx="19.2" cy="10.8" r="2.5"/></svg>'
 
-export const visitor = `<svg viewBox="0 0 240 300" aria-hidden="true">
-  <path d="M30 300c0-84 34-122 90-122s90 38 90 122z" fill="#3E8E7E"/><path d="M96 176h48v20q-24 22-48 0z" fill="#B97A56"/>
-  <path d="M58 104c-10-64 30-90 64-90s72 26 60 92c6 40-4 66-14 72H72c-12-8-20-34-14-74z" fill="#3A2A2A"/>
-  <ellipse cx="120" cy="116" rx="48" ry="56" fill="#CC8C66"/><path d="M70 106c4-44 40-50 54-50 22 0 46 14 46 50-22-4-44-14-54-30-8 16-24 28-46 30z" fill="#3A2A2A"/>
-  <circle cx="102" cy="118" r="5.5" fill="#2B2440"/><circle cx="138" cy="118" r="5.5" fill="#2B2440"/><path d="M102 140q18 17 36 0" fill="none" stroke="#2B2440" stroke-width="4" stroke-linecap="round"/>
-  <rect x="136" y="214" width="66" height="82" rx="6" fill="#B77B4B" transform="rotate(8 169 255)"/><rect x="144" y="226" width="50" height="62" fill="#fff" transform="rotate(8 169 255)"/><path d="M152 242l6 6 10-12M150 262l6 6 10-12" fill="none" stroke="#3E8E7E" stroke-width="4"/>
-  <circle cx="76" cy="236" r="15" fill="#FFD25E"/><g fill="#B97D12"><ellipse cx="76" cy="240" rx="6" ry="4.5"/><circle cx="68" cy="234" r="2.5"/><circle cx="73" cy="229" r="2.5"/><circle cx="79" cy="229" r="2.5"/><circle cx="84" cy="234" r="2.5"/></g></svg>`
+// Jo from the adoption centre, with a kitten who came along
+const eyeOf = x => `<ellipse cx="${x}" cy="114" rx="10" ry="12.5" fill="#2B2440"/><circle cx="${x - 3}" cy="109" r="4.2" fill="#fff"/><circle cx="${x + 3.5}" cy="118" r="1.8" fill="#fff"/>`
+const jo = { skin: '#E8AE87', line: '#8A5039', hair: '#5B3A34', dark: '#3E2625', top: '#3E9C8A', seam: '#27695D', kit: '#F0A057', kitLine: '#A35F32' }
+export const visitor = `<svg viewBox="0 0 240 300" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
+  <g transform="translate(0 9)" fill="${jo.hair}" stroke="${jo.dark}" stroke-width="3"><circle cx="120" cy="30" r="25"/><path d="M120 34C70 34 48 72 50 112C51 140 42 158 52 172C66 186 174 186 188 172C198 158 189 140 190 112C192 72 170 34 120 34Z"/></g>
+  <path transform="translate(0 9)" d="M100 26q16-14 34-4" fill="none" stroke="#7B5148" stroke-width="5"/>
+  <path d="M22 302C22 234 48 200 92 194h56c44 6 70 40 70 108z" fill="${jo.top}" stroke="${jo.seam}" stroke-width="3"/>
+  <path d="M107 160h26v36q-13 16-26 0z" fill="#D2936D" stroke="${jo.line}" stroke-width="3"/><path d="M90 194q30 34 60 0l8 8q-38 46-76 0z" fill="#FFF3DF" stroke="${jo.seam}" stroke-width="3"/>
+  <g transform="translate(0 9)"><g fill="${jo.skin}" stroke="${jo.line}" stroke-width="3"><circle cx="63" cy="120" r="10"/><circle cx="177" cy="120" r="10"/><path d="M120 54C156 54 176 78 175 112C174 150 148 172 120 172S66 150 65 112C64 78 84 54 120 54Z"/></g>
+  <circle cx="62" cy="135" r="4.5" fill="#FFD25E"/><circle cx="178" cy="135" r="4.5" fill="#FFD25E"/>
+  <path d="M63 108C60 66 86 44 122 44C158 44 180 66 177 108C168 98 160 86 156 74C138 88 112 92 92 86C84 92 72 98 63 108Z" fill="${jo.hair}" stroke="${jo.dark}" stroke-width="3"/><path d="M88 66q20-14 46-10" fill="none" stroke="#7B5148" stroke-width="5"/>
+  <g class="blink">${eyeOf(98)}${eyeOf(142)}</g><path d="M90 106l-8-5M150 106l8-5" stroke="#2B2440" stroke-width="3"/>
+  <path d="M86 94q9-9 20-4M134 90q11-5 20 4" fill="none" stroke="${jo.dark}" stroke-width="3.5"/>
+  <g fill="#F0788A" opacity=".5"><ellipse cx="82" cy="134" rx="10" ry="6.5"/><ellipse cx="158" cy="134" rx="10" ry="6.5"/></g>
+  <path d="M116 127q4 4 8 0" fill="none" stroke="${jo.line}" stroke-width="3"/><path d="M101 138Q120 146 139 138Q136 160 120 160T101 138Z" fill="#8E2F47" stroke="${jo.line}" stroke-width="2.5"/><path d="M106 141Q120 146 134 141L132 147Q120 150 108 147Z" fill="#fff"/><path d="M111 156q9-7 18 0q-9 6-18 0z" fill="#F58A9B"/></g>
+  <g fill="${jo.kit}" stroke="${jo.kitLine}" stroke-width="2.5"><path d="M84 302c-4-34 12-50 36-50s40 16 36 50z"/><path d="M92 226l0-28 22 14zM148 226l0-28-22 14z"/><path d="M120 206c24 0 38 12 38 28s-14 28-38 28-38-12-38-28 14-28 38-28z"/></g>
+  <path d="M96 219l0-13 10 7zM144 219l0-13-10 7z" fill="#F4A9AE"/><path d="M120 208v11M111 209l2 8M129 209l-2 8" stroke="#CF7030" stroke-width="4"/>
+  <ellipse cx="120" cy="247" rx="15" ry="10" fill="#FFEBD2"/><path d="M98 237q7-9 14 0M128 237q7-9 14 0" fill="none" stroke="#2B2440" stroke-width="3.5"/>
+  <path d="M116 241h8l-4 5z" fill="#EE7F8E" stroke="#EE7F8E" stroke-width="2"/><path d="M120 246q-4 6-8 1M120 246q4 6 8 1" fill="none" stroke="#4A2F3A" stroke-width="2.5"/>
+  <g fill="${jo.top}" stroke="${jo.seam}" stroke-width="3"><path d="M26 286C34 256 62 262 94 272L90 302H24z"/><path d="M214 286C206 256 178 262 146 272L150 302h66z"/></g>
+  <g fill="${jo.skin}" stroke="${jo.line}" stroke-width="3"><path d="M152 272C138 264 122 268 117 276C113 284 120 294 132 294L154 297z"/><path d="M88 272C102 264 120 268 126 277C130 286 122 296 110 295L86 298z"/></g><path d="M125 281q-7 1-12-2M122 289q-6 0-11-2" fill="none" stroke="${jo.line}" stroke-width="2.5"/>
+  <circle cx="62" cy="234" r="15" fill="#FFD25E" stroke="#B97D12" stroke-width="2.5"/><g fill="#B97D12"><ellipse cx="62" cy="238" rx="6" ry="4.5"/><circle cx="54" cy="232" r="2.5"/><circle cx="59" cy="227" r="2.5"/><circle cx="65" cy="227" r="2.5"/><circle cx="70" cy="232" r="2.5"/></g></svg>`
