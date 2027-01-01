@@ -23,7 +23,7 @@ let show = place         // the screen on display
 const today = () => G.dayOf(new Date())
 function save() {
   if (broken) return
-  try { device.save(state) } catch { return say('This tablet could not save. Ask a grown-up to check its storage.') }
+  try { device.save(state) } catch { return say('This device could not save. Ask a grown-up to check its storage.') }
   sync.soon()
 }
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
@@ -52,7 +52,7 @@ function openGame() {
 function stuck() {
   app.innerHTML = `<div class="moment"><h1>${broken === 'newer' ? 'Getting the latest version' : 'Your game needs a grown-up'}</h1>
     <p>${broken === 'newer' ? 'This game was last played on a newer version. It will open as soon as this one is up to date. Nothing is lost.'
-      : 'The saved game on this tablet could not be opened. It has not been changed or deleted.'}</p>
+      : 'The saved game on this device could not be opened. It has not been changed or deleted.'}</p>
     <button class="btn go" data-act="retry">Try again</button>
     ${broken === 'newer' ? '' : '<button class="btn plain hold" data-hold="fresh">Hold to start a new game (keeps a copy of the old one)</button>'}</div>`
 }
