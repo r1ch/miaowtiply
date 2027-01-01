@@ -13,6 +13,7 @@ function world() {
   const store = memory(), run = handler(routes(store)), net = { up: true, loseReply: false }
   const fetch = async (url, { method, headers, body }) => {
     if (!net.up) throw new Error('offline')
+    if (net.answer) return net.answer()
     const r = await run({ routeKey: `${method} ${url.replace('api', '')}`, headers, body })
     if (net.loseReply) { net.loseReply = false; throw new Error('lost') }
     return { ok: r.statusCode < 300, status: r.statusCode, json: async () => JSON.parse(r.body) }
@@ -53,6 +54,34 @@ test('an older device cannot overwrite newer progress, and is asked', async () =
     await a.sync.settle(keep)
     assert.equal(a.state.coins, coins)
     assert.equal(JSON.parse((await store.read(a.device.id)).state).coins, coins)
+  }
+})
+
+test('progress made before online saving is uploaded, whatever the server does first', async () => {
+  const answers = { // what goes wrong, before things work
+    'nothing there': null,
+    'an error': () => ({ ok: false, status: 500, json: async () => ({}) }),
+    'throttled': () => ({ ok: false, status: 429, json: async () => ({}) }),
+    'no connection or a timeout': () => { throw new Error('timeout') },
+    'an empty answer': () => ({ ok: true, status: 200, json: async () => ({}) }),
+    'null': () => ({ ok: true, status: 200, json: async () => null }),
+    'an empty game': () => ({ ok: true, status: 200, json: async () => ({ revision: 0, state: {} }) }),
+    'a broken game': () => ({ ok: true, status: 200, json: async () => ({ revision: 9, state: { version: 2 } }) }),
+    'half an answer': () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('cut off') } })
+  }
+  for (const [name, answer] of Object.entries(answers)) {
+    const { tablet, store, net } = world(), a = tablet()
+    a.earn(640); a.state.items.push('bed'); a.device.save(a.state)
+    const before = JSON.stringify(a.device.load())
+    net.answer = answer
+    await a.sync.pull(); await a.sync.now()
+    assert.equal(JSON.stringify(a.device.load()), before, name)
+    assert.deepEqual(a.log, [], name)
+    net.answer = null
+    await a.sync.pull()
+    assert.equal((await store.read(a.device.id)).state, before, name)
+    assert.equal(JSON.stringify(a.device.load()), before, name)
+    assert.equal(a.device.sync.dirty, false, name)
   }
 })
 

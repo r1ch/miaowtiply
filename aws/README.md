@@ -31,6 +31,14 @@ Put that address in `api` in `js/config.js`, run `npm run stamp` and `npm test`,
 
 To change a stack that is already there, add `--update`.
 
+## See the players
+
+    ./aws/players.sh --profile PROFILE
+
+It only reads, using your own AWS sign-in, and needs Node 20 or later. It lists each saved game by the last five characters of its player ID, which the game shows in Settings. `--full-ids` prints whole IDs: treat those like passwords.
+
+"First played" comes from the days recorded in the game. A device appears once it has been online with some progress. There is no web address that lists players, on purpose.
+
 ## Remove
 
 First set `api` back to `''` in `js/config.js`, run `npm run stamp`, and push. Games carry on, saved on each device.

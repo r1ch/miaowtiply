@@ -19,6 +19,7 @@ export function createSync({ api, device, getState, onFresh, onClash, onNewer, p
       if (r.status === 404) return { found: 'no' }
       if (!r.ok) return { found: 'offline' }
       reply = await r.json()
+      if (!(reply.revision > 0)) return { found: 'offline' } // not an answer we understand
     } catch { return { found: 'offline' } }
     try { return { found: 'yes', revision: reply.revision, state: upgrade(reply.state) } } catch (e) {
       if (e instanceof SaveProblem && e.kind === 'newer') { onNewer(); return { found: 'newer' } }
@@ -49,7 +50,10 @@ export function createSync({ api, device, getState, onFresh, onClash, onNewer, p
     try {
       const r = await call('PUT', id, { revision: device.sync.revision, state })
       if (id !== device.id) return
-      if (r.ok) device.setSync({ revision: (await r.json()).revision, dirty: getState().saved !== state.saved, sent: [] })
+      if (r.ok) {
+        const { revision } = await r.json()
+        if (revision > 0) device.setSync({ revision, dirty: getState().saved !== state.saved, sent: [] })
+      }
       else if (r.status === 409) {
         const theirs = await look(id)
         if (theirs.found === 'yes' && id === device.id) await meet(theirs)

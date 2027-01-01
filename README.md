@@ -27,7 +27,7 @@ A question counts as **learned** when it is right first time in under 3 seconds 
 | `js/progress.js` | The grown-ups' progress maps |
 | `js/art.js`, `js/app.js` | Artwork and screens |
 | `js/qr.js` | QR codes |
-| `aws/` | The server for online saving. **Not deployed yet** |
+| `aws/` | The server for online saving |
 
 ## Run it
 
@@ -45,8 +45,10 @@ Saves carry a schema number, and `js/save.js` upgrades older ones a step at a ti
 
 An open game checks `version.json` once a minute and moves to a new version when it is next on the home screen.
 
-## Online saving (off)
+## Online saving
 
-With an API address in `js/config.js`, games are also saved online and can be opened on another device by QR code, link or ID. The server is one Lambda and one DynamoDB table in `aws/`. **It is not deployed yet.** Each save names the revision it follows, so an older device can't overwrite newer progress: the player is shown both games and chooses.
+With an API address in `js/config.js`, games are also saved online and can be opened on another device by QR code, link or ID. The server is one Lambda and one DynamoDB table in `aws/`. Each save names the revision it follows, so an older device can't overwrite newer progress: the player is shown both games and chooses.
 
-To deploy or remove it, see [aws/README.md](aws/README.md).
+Playing never waits for it. Without an address, or offline, games stay on the device and are sent later.
+
+To deploy it, remove it or list the players, see [aws/README.md](aws/README.md).
