@@ -1,4 +1,4 @@
-# Cat Times Tables
+# Miaowtiply
 
 A times tables game for a tablet. Right answers earn coins, coins get your home ready, and a ready home earns you a cat to look after.
 

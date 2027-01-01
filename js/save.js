@@ -2,7 +2,7 @@
 // To move to a server, write another function that returns the same two and use it in app.js.
 import { newGame } from './game.js'
 
-const KEY = 'cat-times-tables'
+const KEY = 'miaowtiply'
 
 const usable = s => s?.version === 1 && Number.isFinite(s.coins) && Array.isArray(s.items) &&
   ['home', 'choose', 'care'].includes(s.stage) && typeof s.facts === 'object' && Array.isArray(s.settings?.tables) &&

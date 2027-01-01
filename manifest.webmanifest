@@ -1,3 +1,3 @@
-{ "name": "Cat Times Tables", "short_name": "Cat Tables", "start_url": "./", "scope": "./", "display": "fullscreen",
+{ "name": "Miaowtiply", "short_name": "Miaowtiply", "start_url": "./", "scope": "./", "display": "fullscreen",
   "background_color": "#2F2A4F", "theme_color": "#2F2A4F",
   "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }] }

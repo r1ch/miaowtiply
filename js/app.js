@@ -40,7 +40,7 @@ function place(justBought) {
   const level = now ? now.level.id : null
   const lap = level === 'lap' && now.allDone && !now.hungry
   app.innerHTML = `<div class="place">
-    <header class="top"><h1>${caring ? esc(cat.name) : 'Get your home ready'}</h1><span class="purse price">${coin}${num(state.coins)}</span>
+    <header class="top"><h1>${caring ? esc(cat.name) : 'Miaowtiply'}</h1><span class="purse price">${coin}${num(state.coins)}</span>
       <button class="gear" data-act="gate" aria-label="Grown-ups"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></header>
     <div class="scene">${room({
       items: state.items, justBought, done: now?.done, label: caring ? `Your home, with ${esc(cat.name)}` : 'Your home',
@@ -60,7 +60,7 @@ const shop = (list, first = '') => `<ul class="list">${first}${list.map(i => {
 
 const homePanel = () => G.homeReady(state)
   ? `<div class="news"><span>Your home is ready for a cat!</span><button class="btn go" data-act="visit">Ask for a home visit</button></div>${plays()}${shop(HOME_ITEMS)}`
-  : `${plays()}<h2>What a cat needs</h2>${shop(HOME_ITEMS)}`
+  : `${plays()}<h2>Get your home ready for a cat</h2>${shop(HOME_ITEMS)}`
 
 function carePanel(now) {
   const { cat } = state, name = esc(cat.name)
