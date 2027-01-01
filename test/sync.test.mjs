@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { deviceStore, SCHEMA } from '../js/save.js'
+import { newGame } from '../js/game.js'
 import { createSync } from '../js/sync.js'
 import { createUpdater } from '../js/update.js'
 import { routes, handler } from '../aws/api/routes.mjs'
@@ -20,8 +21,8 @@ function world() {
   }
   let clock = 1000
   const tablet = () => {
-    const device = deviceStore(box()), log = []
-    const t = { device, log, state: device.load() }
+    const storage = box(), device = deviceStore(storage), log = []
+    const t = { device, storage, log, state: device.load() }
     t.again = more => createSync({ api: 'api', device, fetch, wait: 1e6, getState: () => t.state,
       onFresh: s => { t.state = s; log.push('fresh') }, onClash: () => log.push('clash'), onNewer: () => log.push('newer'), ...more })
     t.sync = t.again()
@@ -65,6 +66,42 @@ test('an older device cannot overwrite newer progress, and is asked', async () =
     assert.equal(a.state.coins, coins)
     assert.equal(JSON.parse((await store.read(a.device.id)).state).coins, coins)
   }
+})
+
+test('a device that went back to an older copy asks, and never replaces the newer one online', async () => {
+  for (const [keep, coins] of [['theirs', 265], ['mine', 115]]) {
+    const { tablet, store } = world(), a = tablet()
+    const online = async () => JSON.parse((await store.read(a.device.id)).state).coins
+    Object.assign(a.state, { earned: 600, rounds: 4 }); a.earn(115); await a.sync.now()
+    const older = structuredClone(a.state)
+    Object.assign(a.state, { earned: 750, rounds: 5 }); a.earn(150); await a.sync.now()
+    a.storage.setItem('miaowtiply-last:' + a.device.id, ''); a.storage.setItem('miaowtiply-game:' + a.device.id, JSON.stringify(older))
+    a.state = a.device.load(); a.earn(0) // as an older window saving over it would do
+    const next = a.again(); await next.pull(); await next.now()
+    assert.deepEqual([a.log, await online()], [['clash'], 265])
+    await next.settle(keep)
+    assert.deepEqual([a.state.coins, await online()], [coins, coins])
+  }
+})
+
+test('two windows sharing one revision: the one behind cannot send its old copy', async () => {
+  const { tablet, store } = world(), a = tablet()
+  Object.assign(a.state, { earned: 600, rounds: 4 }); a.earn(115); await a.sync.now()
+  const storage = a.storage, two = deviceStore(storage)
+  let held = two.load()
+  const other = a.again({ device: two, getState: () => { if (two.changed) held = two.load(); return held } })
+  Object.assign(a.state, { coins: 265, earned: 750, rounds: 5 }); assert.ok(a.device.save(a.state))
+  assert.equal(two.save({ ...held, coins: 115 }), false)
+  await other.now(); await a.sync.now()
+  const row = await store.read(a.device.id)
+  assert.deepEqual([JSON.parse(row.state).coins, a.log], [265, []])
+})
+
+test('starting the whole game again is not mistaken for an older copy', async () => {
+  const { tablet, store } = world(), a = tablet()
+  Object.assign(a.state, { earned: 600, rounds: 4 }); a.earn(115); await a.sync.now()
+  a.state = newGame(); a.earn(0); await a.sync.pull()
+  assert.deepEqual([a.log, JSON.parse((await store.read(a.device.id)).state).coins], [[], 0])
 })
 
 test('progress made before online saving is uploaded, whatever the server does first', async () => {
@@ -145,7 +182,7 @@ test('with no API address nothing is sent', async () => {
 function updater({ published = 'new', html = 'new', safe = true } = {}) {
   const t = { published, html, safe, time: 0, reloads: 0, memory: box() }
   t.u = createUpdater({
-    current: 'old', page: '/', memory: t.memory, now: () => t.time, isSafe: () => t.safe, beforeReload() {}, reload: () => t.reloads++,
+    current: 'old', page: '/', memory: t.memory, now: () => t.time, isSafe: () => t.safe, reload: () => t.reloads++,
     fetch: async url => { if (t.down) throw new Error('offline'); return url === '/' ? { text: async () => `<script src="js/app.js?v=${t.html}"></script>` } : { json: async () => ({ version: t.published }) } }
   })
   return t

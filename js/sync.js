@@ -1,6 +1,6 @@
 // Keeps a game saved online too. Playing never waits for it: changes are kept here and sent when they can be.
 // Does nothing at all while there is no API address in config.js.
-import { upgrade, isBlank, SaveProblem } from './save.js'
+import { upgrade, isBlank, isOlder, SaveProblem } from './save.js'
 
 export function createSync({ api, device, getState, onFresh, onClash, onNewer, problem = () => null, fetch = globalThis.fetch.bind(globalThis), wait = 8000 }) {
   let timer = null, busy = null, clash = null
@@ -61,6 +61,10 @@ export function createSync({ api, device, getState, onFresh, onClash, onNewer, p
     } catch { /* offline: it stays dirty and goes later */ }
   }
 
+  // At the very revision this device follows, the server should never be ahead. If it is, this device has gone back to
+  // an older copy, which must not replace the newer one unasked.
+  const wentBack = theirs => device.sync.dirty && isOlder(getState(), theirs.state)
+
   async function pull() {
     if (clash || problem() === 'newer') return
     const id = device.id, theirs = await look(id)
@@ -70,6 +74,10 @@ export function createSync({ api, device, getState, onFresh, onClash, onNewer, p
       return onFresh(theirs.state)
     }
     if (theirs.found === 'yes' && theirs.revision > device.sync.revision) return meet(theirs)
+    if (theirs.found === 'yes' && theirs.revision === device.sync.revision && wentBack(theirs)) {
+      clash = theirs
+      return onClash(theirs)
+    }
     if (theirs.found === 'yes' && theirs.revision < device.sync.revision) device.setSync({ revision: theirs.revision, dirty: true })
     if (theirs.found === 'no') device.setSync({ revision: 0, dirty: true })
     if (theirs.found === 'yes' || theirs.found === 'no') return push()

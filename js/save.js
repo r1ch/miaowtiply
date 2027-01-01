@@ -52,6 +52,10 @@ export function upgrade(saved, steps = migrations) {
   } catch (e) { throw new SaveProblem('unreadable', e) }
 }
 
+// What has been earned and the rounds played only ever go up, so a game with less of either is an older copy of it.
+// Starting the whole game again is the one exception.
+export const isOlder = (s, than) => !isBlank(s) && (than.earned > s.earned || than.rounds > s.rounds)
+
 export const isBlank = s => s.stage === 'home' && !s.coins && !s.items.length && !Object.keys(s.facts).length
 
 const ID = /[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i
@@ -68,6 +72,7 @@ export function newId(source = globalThis.crypto) {
 const PLAYER = 'miaowtiply-player', FIRST_KEY = 'miaowtiply' // where games lived before players had IDs
 const gameKey = id => `miaowtiply-game:${id}`, syncKey = id => `miaowtiply-sync:${id}`
 const backupKey = id => `miaowtiply-backup:${id}`, asideKey = id => `miaowtiply-aside:${id}`
+const lastKey = id => `miaowtiply-last:${id}`, recentKey = id => `miaowtiply-recent:${id}`, RECENT = 4
 
 export function deviceStore(storage = globalThis.localStorage, { makeId = newId, steps } = {}) {
   let id = storage.getItem(PLAYER)
@@ -77,27 +82,62 @@ export function deviceStore(storage = globalThis.localStorage, { makeId = newId,
     if (first) storage.setItem(gameKey(id), first)
     storage.setItem(PLAYER, id)
   }
+  let seen = null // the saved text this window last read or wrote
+  const spare = write => { try { write() } catch { /* full: the game itself matters more than its spare copies */ } }
+  const put = text => {
+    const before = storage.getItem(lastKey(id))
+    storage.setItem(gameKey(id), text)
+    seen = text
+    spare(() => storage.setItem(lastKey(id), text))
+    spare(() => keep(before, text))
+  }
+  // A few older copies, one for each round or so, in case a bad save ever has to be undone by hand
+  function keep(before, text) {
+    if (!before || JSON.parse(before).rounds === JSON.parse(text).rounds) return
+    const recent = JSON.parse(storage.getItem(recentKey(id)) ?? '[]')
+    storage.setItem(recentKey(id), JSON.stringify([before, ...recent].slice(0, RECENT)))
+  }
+  // The last save, if the game in storage is an older copy. Versions up to 4255506d, still open in another window,
+  // can write an old copy over a newer one. They don't know about the last save, so it is safe from them.
+  function newerThan(state) {
+    try {
+      const last = upgrade(JSON.parse(storage.getItem(lastKey(id))), steps)
+      return isOlder(state, last) ? last : null
+    } catch { return null }
+  }
   const device = {
     get id() { return id },
 
+    // True if another window of the same browser has saved this game since
+    get changed() { const text = storage.getItem(gameKey(id)); return text !== null && text !== seen },
+
     // Throws a SaveProblem, with the saved game untouched, if it cannot be opened
     load() {
-      const text = storage.getItem(gameKey(id))
+      const text = seen = storage.getItem(gameKey(id))
       if (!text) return newGame()
       let saved
       try { saved = JSON.parse(text) } catch (e) { throw new SaveProblem('unreadable', e) }
-      const state = upgrade(saved, steps)
+      const state = upgrade(saved, steps), better = newerThan(state)
+      if (better) {
+        device.setAside()
+        put(JSON.stringify(better))
+        device.setSync({ dirty: true })
+        return better
+      }
       if (saved.version !== SCHEMA) {
         storage.setItem(backupKey(id), text)
-        try { storage.setItem(gameKey(id), JSON.stringify(state)) } catch (e) { storage.setItem(gameKey(id), text); throw e }
-      }
+        try { put(JSON.stringify(state)) } catch (e) { put(text); throw e }
+      } else spare(() => storage.setItem(lastKey(id), text))
       return state
     },
 
+    // False, with nothing written, if another window has saved since this one last looked
     save(state) {
-      state.saved = Date.now()
-      storage.setItem(gameKey(id), JSON.stringify(state))
+      if (device.changed) return false
+      state.saved = Math.max(Date.now(), (state.saved ?? 0) + 1)
+      put(JSON.stringify(state))
       device.setSync({ dirty: true })
+      return true
     },
 
     // Keeps a copy of whatever is saved now, before something replaces it
@@ -109,10 +149,13 @@ export function deviceStore(storage = globalThis.localStorage, { makeId = newId,
     // Take a game from the server: an update to this player, or a different player
     take(playerId, state, revision) {
       if (playerId === id) device.setAside()
-      storage.setItem(gameKey(playerId), JSON.stringify(state))
+      const text = JSON.stringify(state)
+      storage.setItem(gameKey(playerId), text)
+      spare(() => storage.setItem(lastKey(playerId), text))
       storage.setItem(syncKey(playerId), JSON.stringify({ revision, dirty: false, sent: [] }))
       storage.setItem(PLAYER, playerId)
       id = playerId
+      seen = text
     },
 
     // revision: the server's copy this game follows. dirty: changes not sent yet. sent: saves whose reply has not come.

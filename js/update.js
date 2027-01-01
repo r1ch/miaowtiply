@@ -1,5 +1,6 @@
 // Notices when a newer version of the game has been published, and moves to it at a safe moment.
-export function createUpdater({ current, page, isSafe, beforeReload, reload, memory, fetch = globalThis.fetch.bind(globalThis), now = Date.now, retryMs = 600000 }) {
+// It never saves first: everything is saved as it happens, and this window's copy may be older than another's.
+export function createUpdater({ current, page, isSafe, reload, memory, fetch = globalThis.fetch.bind(globalThis), now = Date.now, retryMs = 600000 }) {
   let ready = null
   const TRIED = 'miaowtiply-update-tried'
 
@@ -21,7 +22,6 @@ export function createUpdater({ current, page, isSafe, beforeReload, reload, mem
     if (!ready || !isSafe()) return false
     memory.setItem(TRIED, JSON.stringify({ version: ready, at: now() }))
     ready = null
-    beforeReload()
     reload()
     return true
   }

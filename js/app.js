@@ -30,7 +30,9 @@ let hands = null         // 'feed' or 'litter' while doing that job by hand, in 
 const today = () => G.dayOf(new Date())
 function save() {
   if (broken) return
-  try { device.save(state) } catch { return say('This device could not save. Ask a grown-up to check its storage.') }
+  try {
+    if (!device.save(state)) { catchUp(); return say('Your game was open in another window too. This one has caught up.') }
+  } catch { return say('This device could not save. Ask a grown-up to check its storage.') }
   sync.soon()
 }
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
@@ -55,6 +57,15 @@ function openGame() {
   try { state = device.load() } catch (e) { broken = e.kind ?? 'unreadable'; console.error(e) }
 }
 
+// The same game can be open twice on one device. Whatever the other window saved is taken up before doing anything here.
+function catchUp() {
+  if (broken === 'unreadable' || !device.changed) return
+  openGame()
+  if (!quiz && show === place) broken ? go(stuck) : place()
+}
+addEventListener('storage', catchUp)
+for (const type of ['pointerdown', 'click', 'keydown']) addEventListener(type, catchUp, true)
+
 // Shown instead of a blank game, so nobody thinks their cat has gone
 function stuck() {
   app.innerHTML = `<div class="moment"><h1>${broken === 'newer' ? 'Getting the latest version' : 'Your game needs a grown-up'}</h1>
@@ -65,7 +76,7 @@ function stuck() {
 }
 
 const sync = createSync({
-  api: ONLINE.api, device, getState: () => state, problem: () => broken,
+  api: ONLINE.api, device, getState: () => { catchUp(); return state }, problem: () => broken,
   onFresh: newer => { state = newer; broken = null; if (!quiz) acts.home() },
   onClash: () => { if (show === place) go(compare) },
   onNewer: () => updater.check()
@@ -74,7 +85,7 @@ const sync = createSync({
 const updater = createUpdater({
   current: VERSION, page: location.pathname + location.search, memory: sessionStorage,
   isSafe: () => show === place && !hands || show === stuck,
-  beforeReload: save, reload: () => location.reload()
+  reload: () => location.reload()
 })
 const awake = () => !document.hidden && navigator.onLine
 setInterval(() => { if (awake()) updater.check() }, 60000)
@@ -474,6 +485,7 @@ function countRows(question) {
 }
 
 function endQuiz() {
+  catchUp()
   const { kind, round, began } = quiz
   if (kind === 'visit') {
     const passed = G.finishVisit(state, round.firstTime)
@@ -853,6 +865,7 @@ addEventListener('keydown', e => {
 })
 // Waking the tablet on a new day
 document.addEventListener('visibilitychange', () => {
+  catchUp()
   if (document.hidden) return sync.now()
   if (show === place) place()
   if (navigator.onLine) updater.check()

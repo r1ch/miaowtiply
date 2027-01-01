@@ -164,3 +164,37 @@ test('the largest possible save stays well under the server limit', () => {
   assert.ok(!isBlank(s) && isBlank(newGame()))
   assert.equal(upgrade(s).version, SCHEMA)
 })
+
+// The bug of version 4255506d and before: the second window wrote its old copy over the first one's new round
+test('two windows on one device: one that is behind never writes over the other', () => {
+  const storage = own(JSON.stringify({ ...newGame(), coins: 115, earned: 600, rounds: 4 })), one = deviceStore(storage), two = deviceStore(storage)
+  const a = one.load(), b = two.load()
+  Object.assign(a, { coins: 265, earned: 750, rounds: 5 }); one.save(a)
+  const before = storage.m.get('miaowtiply-game:' + ID)
+  assert.equal(two.save(b), false)
+  assert.equal(storage.m.get('miaowtiply-game:' + ID), before)
+  assert.deepEqual([one.changed, two.changed, two.load().coins, two.changed], [false, true, 265, false])
+  const c = two.load(); c.coins = 275; assert.equal(two.save(c), true)
+  assert.deepEqual([one.changed, one.load().coins], [true, 275])
+})
+
+test('an older copy written by a window still on the old version is undone, and kept to one side', () => {
+  const stale = JSON.stringify({ ...newGame(), coins: 115, earned: 600, rounds: 4 }), storage = own(stale), one = deviceStore(storage)
+  const a = one.load(); Object.assign(a, { coins: 265, earned: 750, rounds: 5 }); one.save(a)
+  storage.setItem('miaowtiply-game:' + ID, stale)
+  for (const device of [one, deviceStore(storage)]) assert.deepEqual([device.load().coins, device.sync.dirty], [265, true])
+  assert.equal(storage.m.get('miaowtiply-aside:' + ID), stale)
+  // but starting again, and choosing an older game, are meant
+  one.save(newGame()); assert.equal(deviceStore(storage).load().coins, 0)
+  one.save({ ...a, saved: 1 }); one.take(ID, JSON.parse(stale), 3); assert.equal(deviceStore(storage).load().coins, 115)
+})
+
+test('a few older copies are kept, and running out of room for them never stops a save', () => {
+  const storage = own(JSON.stringify(newGame())), device = deviceStore(storage), s = device.load()
+  for (let i = 1; i <= 9; i++) { s.rounds = i; s.coins = i * 10; device.save(s); device.save(s) }
+  assert.deepEqual(JSON.parse(storage.m.get('miaowtiply-recent:' + ID)).map(t => JSON.parse(t).rounds), [8, 7, 6, 5])
+  const set = storage.setItem
+  storage.setItem = (k, v) => { if (/last|recent/.test(k)) throw new Error('full'); set(k, v) }
+  s.rounds = 10; assert.equal(device.save(s), true)
+  assert.equal(JSON.parse(storage.m.get('miaowtiply-game:' + ID)).rounds, 10)
+})
