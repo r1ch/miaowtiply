@@ -27,3 +27,10 @@ test('the cat dresses up on a few dates, and on the day of the month it was adop
   const on = (day, adopted = '2027-01-20') => festive(day, adopted)
   assert.deepEqual(['2028-01-01', '2027-10-31', '2027-12-25', '2027-02-20', '2027-01-20', '2027-02-21'].map(d => on(d)), ['party', 'witch', 'santa', 'party', 'none', 'none'])
 })
+
+test('there is one sun and one moon, with or without the garden', () => {
+  for (const items of [[], ['garden']]) {
+    const drawn = room({ items, label: 'x' })
+    assert.deepEqual([drawn.split(/<circle [^>]*fill="#FFE07A"/).length - 1, drawn.split('fill="#FFF1BF"').length - 1], [1, 1])
+  }
+})
