@@ -7,11 +7,11 @@ Plain HTML, CSS and JavaScript with inline SVG artwork. No build step and no dep
 ## How it plays
 
 1. **Home:** buy the six things a cat needs (2,250 coins, or 15 perfect rounds).
-2. **Visit:** the adoption centre asks 12 questions. 10 right passes, and you can try again any time.
-3. **Choose:** pick one of six cats and name it.
-4. **Care:** fresh water, food and a clean tray each day build trust, which never drops. Vet visits, grooming and toys too.
+2. **Visit:** the adoption centre asks 12 questions. 10 right passes and earns a certificate, and you can try again any time.
+3. **Save up:** choose a cat to save for (2,500 to 4,000 coins). Change your mind any time. Then bring it home and name it.
+4. **Care:** fresh water, food and a clean tray each day build trust, which never drops. Vet visits, grooming and toys too, and big things to save for, up to a 20,000-coin cat garden.
 
-A round is 15 questions with no countdown, multiplying and dividing. Right first time earns 10 coins. A missed question shows its answer, comes back later, and then earns 5. Race mode is the same round against your own best time.
+A round is 15 questions with no countdown, multiplying and dividing, mixing all the tables from 2 to 10. Right first time earns 10 coins. A missed question shows its answer, comes back later, and then earns 5. Race mode is the same round against your own best time.
 
 A question counts as **learned** when it is right first time in under 3 seconds on 3 different days. 11s and 12s join when 80% of the rest is learned, or from the grown-ups' settings.
 
