@@ -5,7 +5,7 @@ import { newGame } from '../js/game.js'
 import { createSync } from '../js/sync.js'
 import { createUpdater } from '../js/update.js'
 import { routes, handler } from '../aws/api/routes.mjs'
-import { memory } from '../aws/test/memory.mjs'
+import { memory, opened } from '../aws/test/memory.mjs'
 
 const box = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) } }
 
@@ -17,7 +17,7 @@ function world() {
     if (net.answer) return net.answer()
     const r = await run({ routeKey: `${method} ${url.replace('api', '')}`, headers, body })
     if (net.loseReply) { net.loseReply = false; throw new Error('lost') }
-    return { ok: r.statusCode < 300, status: r.statusCode, json: async () => JSON.parse(r.body) }
+    return { ok: r.statusCode < 300, status: r.statusCode, json: async () => opened(r) }
   }
   let clock = 1000
   const tablet = () => {
@@ -117,6 +117,26 @@ test('choosing to start again while offline still counts once online, and only o
   a.state.earned = 10; a.earn(10); await a.sync.now()
   net.up = true; await a.sync.pull()
   assert.deepEqual([a.log, (await online()).earned, a.device.sync.replace], [[], 10, false])
+})
+
+test('a save refused for being too busy, or one new game too many, goes by itself later with nothing lost', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const settle = async () => { for (let i = 0; i < 30; i++) await new Promise(setImmediate) }
+  const { tablet, store, net } = world(), a = tablet()
+  let asked = 0
+  a.earn(100)
+  net.answer = () => { asked++; return { ok: false, status: 429, json: async () => ({ error: 'later' }) } }
+  await a.sync.now()
+  assert.deepEqual([asked, a.device.sync.dirty, a.log], [1, true, []])
+  t.mock.timers.tick(29_000); await settle(); assert.equal(asked, 1)
+  t.mock.timers.tick(1_000); await settle(); assert.equal(asked, 2)
+  t.mock.timers.tick(59_000); await settle(); assert.equal(asked, 2) // further apart each time
+  t.mock.timers.tick(1_000); await settle(); assert.equal(asked, 3)
+  for (let hours = 0; hours < 30; hours++) { t.mock.timers.tick(3_600_000); await settle() }
+  assert.ok(asked > 24 && asked < 40, String(asked))
+  a.earn(50); net.answer = null
+  t.mock.timers.tick(3_600_000); await settle()
+  assert.deepEqual([JSON.parse((await store.read(a.device.id)).state).coins, a.device.sync.dirty, a.log], [150, false, []])
 })
 
 test('starting the whole game again is not mistaken for an older copy', async () => {

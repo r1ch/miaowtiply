@@ -35,6 +35,20 @@ To undo an update, put back the server code from before it and deploy that:
 
     git checkout COMMIT -- aws/api && ./aws/deploy.sh --profile PROFILE --bucket BUCKET --update
 
+Never go back past the commit "The server can read compressed games": code from before it cannot open games saved since.
+
+## What it can cost
+
+Normal play costs a few cents a month. These limits keep a flood of requests to roughly $55 a month (eu-west-1 prices, December 2026):
+
+- **Database:** 15 write and 15 read units a second (`OnDemandThroughput`). A game of a year's play takes 10 to save. AWS calls this a target, not a hard ceiling. Over it, saves get a 429, and the game sends them again later.
+- **Requests:** 1 a second each for loading and saving, after a first burst of 10.
+- **Size of a game:** 165,000 bytes, or 28,000 compressed, which is three times a year of daily play.
+- **New games:** 50 a day (UTC). Games already saved are not affected. A new player past the limit plays on, and is saved online another day.
+- **Email alert:** at $2.50, at $5, and when the month looks set to pass $5, for the whole account. Put the address in `aws/alert-email.local`, which git ignores, and deploy. Without the file, a deploy leaves the alert as it was.
+
+Left out, to avoid paid services: nothing here tells one sender from another. Someone determined could use up the limits, and saving online would pause for everyone until they stop. Nobody's game is lost, as each device keeps its own.
+
 ## What it refuses
 
 A save is refused with a 409, and nothing is changed, if it does not follow the latest revision, or if it has less `earned`, fewer `rounds` or an older save format than the game already there. Coins can go down, as they are spent. The game then fetches what is online and asks the player. Choosing the older game, or starting the whole game again, sends `replace: true`, which allows it.

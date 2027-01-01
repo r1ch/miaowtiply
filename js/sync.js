@@ -3,7 +3,14 @@
 import { upgrade, isBlank, isOlder, SaveProblem } from './save.js'
 
 export function createSync({ api, device, getState, onFresh, onClash, onNewer, problem = () => null, fetch = globalThis.fetch.bind(globalThis), wait = 8000 }) {
-  let timer = null, busy = null, clash = null
+  let timer = null, busy = null, clash = null, misses = 0
+
+  // A save that did not get through goes again by itself: in half a minute, then less and less often, up to an hour
+  const again = () => {
+    clearTimeout(timer)
+    timer = setTimeout(() => { timer = null; queue(push) }, Math.min(30_000 * 2 ** misses++, 3_600_000))
+    timer.unref?.() // in Node, never keeps the tests waiting
+  }
 
   // The ID travels in a header, never in an address, so it stays out of web logs
   const call = (method, id, body) => fetch(api + '/game', {
@@ -52,13 +59,16 @@ export function createSync({ api, device, getState, onFresh, onClash, onNewer, p
       if (id !== device.id) return
       if (r.ok) {
         const { revision } = await r.json()
+        misses = 0
         if (revision > 0) device.setSync({ revision, dirty: getState().saved !== state.saved, sent: [], replace: false })
       }
       else if (r.status === 409) {
         const theirs = await look(id)
         if (theirs.found === 'yes' && id === device.id) await meet(theirs)
+        else if (theirs.found === 'offline') again()
       }
-    } catch { /* offline: it stays dirty and goes later */ }
+      else again() // too busy, or no more new games today
+    } catch { again() } // offline: it stays dirty and goes later
   }
 
   // At the very revision this device follows, the server should never be ahead. If it is, this device has gone back to
@@ -81,6 +91,7 @@ export function createSync({ api, device, getState, onFresh, onClash, onNewer, p
     if (theirs.found === 'yes' && theirs.revision < device.sync.revision) device.setSync({ revision: theirs.revision, dirty: true })
     if (theirs.found === 'no') device.setSync({ revision: 0, dirty: true })
     if (theirs.found === 'yes' || theirs.found === 'no') return push()
+    if (theirs.found === 'offline' && device.sync.dirty) again()
   }
 
   // One conversation with the server at a time

@@ -39,10 +39,14 @@ if command -v node >/dev/null && [ "$(node -p 'process.versions.node.split(".")[
   echo "Server tests passed."
 else echo "Server tests skipped: they need Node 20 or later."; fi
 
+# Who gets the cost alerts: one address in a file that git ignores. Without the file, whatever was set before stays.
+ALERT=()
+[ -s alert-email.local ] && ALERT=(--parameter-overrides "AlertEmail=$(tr -d '[:space:]' < alert-email.local)")
+
 trap 'rm -f packaged.yaml' EXIT
 { cf validate-template --template-body file://template.yaml >/dev/null
   cf package --template-file template.yaml --s3-bucket "$BUCKET" --s3-prefix miaowtiply --output-template-file packaged.yaml >/dev/null
-  cf deploy --template-file packaged.yaml --stack-name "$STACK" --capabilities CAPABILITY_IAM --no-fail-on-empty-changeset
+  cf deploy --template-file packaged.yaml --stack-name "$STACK" --capabilities CAPABILITY_IAM --no-fail-on-empty-changeset ${ALERT[@]+"${ALERT[@]}"}
 } 2>&1 | quiet
 
 URL=$(cf describe-stacks --stack-name "$STACK" --query "Stacks[0].Outputs[?OutputKey=='ApiUrl'].OutputValue" --output text)
