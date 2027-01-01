@@ -14,13 +14,25 @@ export const COATS = {
   cream: { fur: '#F7E9D2', marks: '#7A5A48', pale: '#FFF7E9', eye: '#4FA3E8', pattern: 'points', ears: '#7A5A48', paws: '#7A5A48', tail: '#7A5A48', habits: ['meow', 'meow', 'glance', 'tilt'] },
   tuxedo: { fur: '#3F4D6B', marks: '#2A3650', pale: '#FFFFFF', eye: '#A5D65A', pattern: 'tuxedo', bib: true, paws: '#FFFFFF', tip: '#FFFFFF', habits: ['glance', 'glance', 'tilt', 'lick'] },
 
-  // Special cats, to save up for. top and low blend the fur from head to toe.
-  snowdrop: { fur: '#F7F5FF', top: '#FFFFFF', low: '#DDE4FB', marks: '#C9D2F0', pale: '#FFFFFF', eye: '#49A8F0', eye2: '#FFC93F', pattern: 'plain', fluffy: true, ruff: true, plume: true, lashes: true, twinkle: true, habits: ['slowBlink', 'wash', 'tilt', 'yawn'] },
-  golden: { fur: '#F5B94E', top: '#FFD981', low: '#F2A93B', marks: '#8A4B1E', a: '#DB8A2E', pale: '#FFF3D6', eye: '#2FBF9B', pattern: 'rosettes', bib: true, lashes: true, twinkle: true, paws: '#FFF3D6', tip: '#8A4B1E', habits: ['glance', 'lick', 'tilt', 'meow'] },
-  moonlight: { fur: '#4B4396', top: '#2E2A68', low: '#8A6FD0', marks: '#2E2A68', a: '#FFE38A', b: '#DCD6FF', pale: '#B7A4F0', eye: '#7FE3F5', pattern: 'stars', fluffy: true, plume: true, lashes: true, twinkle: true, ears: '#2E2A68', tail: '#6A58B8', tip: '#FFE38A', habits: ['slowBlink', 'glance', 'tilt', 'yawn'] },
-  candyfloss: { fur: '#FFC4DC', top: '#D9C2FF', low: '#BDE6F7', marks: '#E58FB6', a: '#F0679B', pale: '#FFF2F8', eye: '#8E6BE8', pattern: 'heart', fluffy: true, ruff: true, plume: true, lashes: true, twinkle: true, ears: '#D9C2FF', tail: '#FFC4DC', tip: '#BDE6F7', habits: ['tilt', 'slowBlink', 'meow', 'lick'] }
+  // Special cats, to save up for. top and low blend the fur from head to toe. rings colour the tail,
+  // and magic is what fills the air when they show off.
+  snowdrop: { fur: '#F7F5FF', top: '#FFFFFF', low: '#DDE4FB', marks: '#C9D2F0', pale: '#FFFFFF', eye: '#49A8F0', eye2: '#FFC93F', pattern: 'plain', fluffy: true, ruff: true, plume: true, lashes: true, twinkle: true, magic: 'flake', habits: ['slowBlink', 'wash', 'tilt', 'yawn'] },
+  golden: { fur: '#F5B94E', top: '#FFD981', low: '#F2A93B', marks: '#8A4B1E', a: '#DB8A2E', pale: '#FFF3D6', eye: '#2FBF9B', pattern: 'rosettes', bib: true, lashes: true, twinkle: true, magic: 'star', paws: '#FFF3D6', tip: '#8A4B1E', habits: ['glance', 'lick', 'tilt', 'meow'] },
+  moonlight: { fur: '#4B4396', top: '#2E2A68', low: '#8A6FD0', marks: '#2E2A68', a: '#FFE38A', b: '#DCD6FF', pale: '#B7A4F0', eye: '#7FE3F5', pattern: 'stars', fluffy: true, plume: true, lashes: true, twinkle: true, magic: 'comet', ears: '#2E2A68', tail: '#6A58B8', tip: '#FFE38A', habits: ['slowBlink', 'glance', 'tilt', 'yawn'] },
+  candyfloss: { fur: '#FFC4DC', top: '#D9C2FF', low: '#BDE6F7', marks: '#E58FB6', a: '#F0679B', pale: '#FFF2F8', eye: '#8E6BE8', pattern: 'heart', fluffy: true, ruff: true, plume: true, lashes: true, twinkle: true, magic: 'heart', ears: '#D9C2FF', tail: '#FFC4DC', tip: '#BDE6F7', habits: ['tilt', 'slowBlink', 'meow', 'lick'] },
+  rainbow: { fur: '#FFFDF8', top: '#FFFFFF', low: '#EFE9FF', marks: '#E7DDF7', pale: '#FFFFFF', eye: '#3FA0EE', pattern: 'rainbow', fluffy: true, lashes: true, twinkle: true, magic: 'dot', arch: true, rings: ['#FF7A8A', '#FFB35C', '#FFE36B', '#7BD88F', '#6FB8F5', '#B48CF0'], habits: ['tilt', 'glance', 'kiss', 'lick'] },
+  mermaid: { fur: '#86DCD2', top: '#BFF3E6', low: '#58AEE0', marks: '#2F8FB8', pale: '#E9FFF9', eye: '#A66BE8', pattern: 'scales', bib: true, lashes: true, twinkle: true, magic: 'bubble', fin: '#F58FBF', crown: 'sea', tail: '#58AEE0', habits: ['slowBlink', 'wash', 'glance', 'kiss'] },
+  unicorn: { fur: '#FFF6FD', top: '#FFFFFF', low: '#E6D6FF', marks: '#D9C2FF', pale: '#FFFFFF', eye: '#A86BE8', pattern: 'plain', fluffy: true, plume: true, lashes: true, twinkle: true, magic: 'star', horn: true, rings: ['#FF9CC4', '#FFC9E0', '#C9A6FF', '#A9C8FF', '#9FE8E0'], habits: ['glance', 'tilt', 'slowBlink', 'kiss'] },
+  fairy: { fur: '#D3F4C4', top: '#F0FCE0', low: '#9FDFB6', marks: '#6FBF8F', a: '#FF9CC4', b: '#FFE36B', pale: '#FBFFF3', eye: '#E0559F', pattern: 'petals', bib: true, lashes: true, twinkle: true, magic: 'petal', wings: true, crown: 'flowers', habits: ['tilt', 'slowBlink', 'glance', 'kiss'] }
 }
-export const SPECIAL = ['golden', 'snowdrop', 'moonlight', 'candyfloss']
+// What the cat wears today: a few dates each year, and the same day each month as it was adopted
+export function festive(day, adopted) {
+  const date = day.slice(5)
+  if (date === '10-31') return 'witch'
+  if (['12-24', '12-25', '12-26'].includes(date)) return 'santa'
+  return date === '01-01' || (adopted && day > adopted && day.slice(8) === adopted.slice(8)) ? 'party' : 'none'
+}
+export const SPECIAL = ['golden', 'snowdrop', 'moonlight', 'candyfloss', 'rainbow', 'mermaid', 'unicorn', 'fairy']
 
 export const FURS = { Ginger: '#F0A057', Honey: '#F3C77E', Cream: '#F7E9D2', Snow: '#FDFBF7', Silver: '#B9C4D2', Grey: '#8C9AAF', Cocoa: '#9A6B50', Midnight: '#45435A' }
 export const PATTERNS = { plain: 'Plain', tabby: 'Stripes', spots: 'Spots', patches: 'Patches', points: 'Dark face', tuxedo: 'Smart' }

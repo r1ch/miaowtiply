@@ -67,7 +67,7 @@ const POUR = `<g class="pour"><g transform="translate(560 420)rotate(-112)scale(
 // cat: { look, level, lap, shiny } or null. The cat gets a layer of its own, so the room is not redrawn as it moves.
 export function room({ items, justBought, cat, done = {}, clumps = 0, pour, label }) {
   const has = id => items.includes(id), hiding = cat?.level === 'hiding', out = cat && !hiding && cat.level !== 'peeking'
-  const drawn = DRAW_ORDER.filter(has).map(id => `<g class="${id === justBought ? 'arrive' : ''}" ${out && !cat.lap && PLACES[id] && !PLACES[id].quiet ? `data-act="use" data-id="${id}"` : ''}>${ITEMS[id]}</g>`).join('')
+  const drawn = DRAW_ORDER.filter(has).map(id => `<g class="${id === justBought ? 'arrive' : ''}" ${out && !cat.lap && PLACES[id] && !PLACES[id].quiet ? `data-act="use" data-id="${id}"` : id === 'certificate' ? 'data-act="bow"' : ''}>${ITEMS[id]}</g>`).join('')
   const mess = has('litter') ? `<g class="mess">${[626, 690, 656, 722, 598].slice(0, clumps).map((x, i) => clump(x, 499 + i % 2 * 4, .8)).join('')}</g>` : ''
   const eye = x => `<circle cx="${x}" cy="374" r="12" fill="${COATS[cat.look].eye}"/><ellipse cx="${x}" cy="374" rx="5" ry="10" fill="#111"/><circle cx="${x - 4}" cy="369" r="3" fill="#fff"/>`
   const inCarrier = hiding ? `<g class="cat" data-act="pet"><rect x="70" y="316" width="136" height="110" rx="18" fill="transparent"/><g class="blink">${eye(119)}${eye(157)}</g></g>` : ''
@@ -76,8 +76,11 @@ export function room({ items, justBought, cat, done = {}, clumps = 0, pour, labe
   return `<svg class="room" viewBox="0 0 800 600" role="img" aria-label="${label}">
     <rect x="-900" y="-600" width="2600" height="1050" fill="#BFE0DA"/><path d="M-900 60h2600M-900 180h2600M-900 300h2600" stroke="#B2D6CF" stroke-width="26"/>
     <rect x="-900" y="436" width="2600" height="900" fill="#D8A673"/><path d="M-900 482h2600M-900 534h2600" stroke="#C48F5C" stroke-width="3"/><rect x="-900" y="428" width="2600" height="14" fill="#fff"/>
-    <rect x="300" y="66" width="200" height="180" rx="8" fill="#fff"/><rect x="314" y="80" width="172" height="152" fill="#8FD0F0"/><path d="M314 232v-34q40-34 84-8 40-28 88-2v44z" fill="#7DBB6B"/><circle cx="452" cy="112" r="17" fill="#FFE07A"/><path d="M400 80v152M314 156h172" stroke="#fff" stroke-width="9"/>
-    <rect x="70" y="90" width="130" height="96" rx="6" fill="#B77B4B"/><rect x="82" y="102" width="106" height="72" fill="#FBF0D9"/><g fill="#E2655A"><circle cx="135" cy="146" r="14"/><circle cx="113" cy="132" r="7"/><circle cx="128" cy="121" r="7"/><circle cx="143" cy="121" r="7"/><circle cx="158" cy="132" r="7"/></g>
+    <rect x="300" y="66" width="200" height="180" rx="8" fill="#fff"/><rect x="314" y="80" width="172" height="152" fill="#8FD0F0"/><path d="M314 232v-34q40-34 84-8 40-28 88-2v44z" fill="#7DBB6B"/><circle cx="452" cy="112" r="17" fill="#FFE07A"/>
+    <g class="night-sky"><rect x="314" y="80" width="172" height="152" fill="#28336B"/><path d="M314 232v-34q40-34 84-8 40-28 88-2v44z" fill="#2F5A52"/><path d="M456 92a21 21 0 1 0 12 33a17 17 0 0 1-12-33z" fill="#FFF1BF"/><path d="M336 100l2.5 6 6 2.5-6 2.5-2.5 6-2.5-6-6-2.5 6-2.5zM376 122l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM420 172l2 4 4 2-4 2-2 4-2-4-4-2 4-2zM350 168l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z" fill="#fff"/></g>
+    <path d="M400 80v152M314 156h172" stroke="#fff" stroke-width="9"/><rect data-act="sky" x="408" y="80" width="78" height="72" fill="transparent"/>
+    <path d="M254 430v-14a14 14 0 0 1 28 0v14zM486 430v-14a14 14 0 0 1 28 0v14z" fill="#54433F"/>
+    <g data-act="picture"><rect x="70" y="90" width="130" height="96" rx="6" fill="#B77B4B"/><rect x="82" y="102" width="106" height="72" fill="#FBF0D9"/><g fill="#E2655A"><circle cx="135" cy="146" r="14"/><circle cx="113" cy="132" r="7"/><circle cx="128" cy="121" r="7"/><circle cx="143" cy="121" r="7"/><circle cx="158" cy="132" r="7"/></g></g>
     <ellipse cx="400" cy="516" rx="220" ry="50" fill="#7C9CCB"/><ellipse cx="400" cy="516" rx="184" ry="38" fill="none" stroke="#DCE8F7" stroke-width="5" stroke-dasharray="18 12"/>
     ${drawn}${mess}${inCarrier}${cat?.lap ? LAP : ''}${cat && !hiding ? '' : bowls}
   </svg>${cat && !hiding ? `<svg class="over" id="cat" viewBox="0 0 800 600" role="img" aria-label="Your cat"></svg><svg class="over front" viewBox="0 0 800 600" aria-hidden="true">${out && !cat.lap && has('litter') ? TRAY_FRONT : ''}${bowls}${pour && !cat.lap ? POUR : ''}${sparkle}</svg>` : ''}`
@@ -112,3 +115,5 @@ export const visitor = `<svg viewBox="0 0 240 300" aria-hidden="true" stroke-lin
   <g fill="${jo.top}" stroke="${jo.seam}" stroke-width="3"><path d="M26 286C34 256 62 262 94 272L90 302H24z"/><path d="M214 286C206 256 178 262 146 272L150 302h66z"/></g>
   <g fill="${jo.skin}" stroke="${jo.line}" stroke-width="3"><path d="M152 272C138 264 122 268 117 276C113 284 120 294 132 294L154 297z"/><path d="M88 272C102 264 120 268 126 277C130 286 122 296 110 295L86 298z"/></g><path d="M125 281q-7 1-12-2M122 289q-6 0-11-2" fill="none" stroke="${jo.line}" stroke-width="2.5"/>
   <circle cx="62" cy="234" r="15" fill="#FFD25E" stroke="#B97D12" stroke-width="2.5"/><g fill="#B97D12"><ellipse cx="62" cy="238" rx="6" ry="4.5"/><circle cx="54" cy="232" r="2.5"/><circle cx="59" cy="227" r="2.5"/><circle cx="65" cy="227" r="2.5"/><circle cx="70" cy="232" r="2.5"/></g></svg>`
+
+export const discoBall = '<svg viewBox="-40 -90 80 130"><path d="M0-90V-28" stroke="#8C86A8" stroke-width="3"/><circle r="30" fill="#C9D3EE"/><path d="M-30 0H30M-26-14H26M-26 14H26M0-30V30M-14-27Q-24 0-14 27M14-27Q24 0 14 27" fill="none" stroke="#8C9AC8" stroke-width="2.5"/><path d="M-14-22l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#fff"/></svg>'

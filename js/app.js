@@ -5,8 +5,9 @@ import { createRound } from './round.js'
 import { record, pickRound, pickVisit, isLearned } from './learning.js'
 import { parse, activeTables, allOn, divides } from './facts.js'
 import { dots } from './dots.js'
-import { room, spot, places, bagPicture, clumpPicture, trayPicture, bowlPicture, itemIcon, visitor, coin, paw } from './art.js'
+import { room, spot, places, bagPicture, clumpPicture, trayPicture, bowlPicture, itemIcon, visitor, coin, paw, discoBall } from './art.js'
 import { catPicture, liveCat } from './cat.js'
+import { festive } from './coats.js'
 import { deviceStore, findId, isBlank } from './save.js'
 import { createSync } from './sync.js'
 import { createUpdater } from './update.js'
@@ -130,7 +131,7 @@ function place(justBought, pour) {
   app.innerHTML = `<div class="place ${folded() ? 'slim' : ''}">
     <header class="top"><h1>${caring ? esc(cat.name) : 'Miaowtiply'}</h1><span class="purse price">${coin}${num(state.coins)}</span>
       <button class="gear" data-act="gate" aria-label="Grown-ups"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></header>
-    <div class="scene">${room({
+    <div class="scene ${night ? 'night' : ''}">${room({
       items: state.stage === 'home' ? state.items : [...state.items, 'certificate'], justBought, done: now?.done, clumps: caring ? G.clumpsLeft(state, today()) : 0, pour, label: caring ? `Your home, with ${esc(cat.name)}` : 'Your home',
       cat: caring && { look: cat.look, level, lap, shiny: now.shiny }
     })}${caring && roaming(level) && !lap && state.items.includes('feather') ? `<button class="toy" data-act="feather" aria-label="Play with the feather">${itemIcon('feather')}</button>` : ''}</div>
@@ -138,12 +139,21 @@ function place(justBought, pour) {
   app.querySelector('.panel').scrollTop = scroll
   const layer = app.querySelector('#cat')
   const free = layer && roaming(level) && !lap && places(state.items), was = free && pet?.place in free ? pet.place : 'rug', back = !pet
-  pet = layer && liveCat(layer, { look: cat.look, ...spot({ level, lap }), ...free && { places: free, place: was, at: free[was], rest: free[was].rest ?? 'sit' }, onact: did => SAYS[did] && say(SAYS[did](level).replace('{cat}', cat.name)) })
+  pet = layer && liveCat(layer, { look: cat.look, wear: festive(today(), cat.adopted), ...spot({ level, lap }), ...free && { places: free, place: was, at: free[was], rest: free[was].rest ?? 'sit' }, onact: did => SAYS[did] && say(SAYS[did](level).replace('{cat}', cat.name)) })
   if (!free) return
   if (free[was].quiet) pet.go('rug')
   if (justBought === 'feather') pet.toy(true)
   else if (justBought in free) pet.go(justBought) // straight onto its new thing
   else if (back) pet.play(now.hungry || Math.random() < .5 ? 'hello' : 'nuzzle', true)
+}
+// Hidden fun in the room
+let night = false, pokes = 0
+function disco(scene) {
+  if (scene.querySelector('.disco')) return
+  scene.insertAdjacentHTML('beforeend', `<div class="disco" aria-hidden="true"><i></i><i></i><i></i>${discoBall}</div>`)
+  setTimeout(() => scene.querySelector('.disco')?.remove(), 13000)
+  pet?.go(pet.place === 'tray' || pet.place === 'litter' ? 'rug' : pet.place, ['dance', 'somersault', 'dance'])
+  say('Disco time!')
 }
 const roaming = level => !['hiding', 'peeking'].includes(level)
 // A cat in place of a still picture on the other screens
@@ -291,7 +301,7 @@ function byHand() {
 }
 const redraw = () => { app.querySelector('.panel').innerHTML = byHand() }
 
-const SAYS = { stroke: level => PET[level], boop: () => 'Boop!', tummy: () => '{cat} loves a tummy rub.', knead: () => 'Purrrrrr.', meow: () => 'Miaow!', wake: () => 'Hello, {cat}!' }
+const SAYS = { stroke: level => PET[level], boop: () => 'Boop!', tummy: () => '{cat} loves a tummy rub.', knead: () => 'Purrrrrr.', meow: () => 'Miaow!', wake: () => 'Hello, {cat}!', megasneeze: () => 'Aaa... aaa... TISHOO!', eek: () => 'Eek! Who touched that tail?', melt: () => '{cat} has melted.', mouse: () => 'Squeak!', bow: () => 'Ta-da!', magic: () => 'Magic!', kiss: () => 'Mwah!' }
 const PET = { hiding: 'Two eyes blink at you.', peeking: '{cat} sniffs your hand.', out: '{cat} rubs against your leg.', purring: 'Purrrrrr.', lap: 'Purrrrrr. {cat} is very happy.' }
 
 // ---- Questions ----
@@ -636,6 +646,21 @@ const acts = {
     say(PET[G.trustLevel(state.cat.trust).id].replace('{cat}', state.cat.name))
   },
   use: id => pet?.go(id),
+  sky: (_, e) => {
+    const scene = e.closest('.scene'); if (!scene) return
+    scene.classList.toggle('night', night = !night)
+    say(night ? 'Night night! The stars are out.' : 'Good morning!')
+    if (!pet) return
+    if (!night) pet.go('rug', 'yawn')
+    else if (state.items.includes('bed')) pet.go('bed')
+    else pet.play('yawn', true)
+  },
+  picture: (_, e) => {
+    const scene = e.closest('.scene'); if (!scene) return
+    e.classList.remove('wobble'); void e.getBoundingClientRect(); e.classList.add('wobble')
+    if (++pokes % 3 === 0) disco(scene)
+  },
+  bow: () => pet?.play('bow'),
   feather: () => { if (pet) { pet.toy(!pet.playing); say(pet.playing ? 'Drag the feather about!' : `${state.cat.name} had a lovely time.`) } },
   gate: () => go(gate),
   table: id => {

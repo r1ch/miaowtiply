@@ -30,7 +30,16 @@ button:focus-visible { outline: 4px solid #F2C14B; outline-offset: 2px; }
 .room { width: 100%; max-height: 46vh; overflow: visible; }
 .scene { position: relative; overflow: hidden; min-height: 0; }
 .over { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; } .front { pointer-events: none; } .close .front { opacity: 0; }
-#cat { will-change: transform; pointer-events: none; } #cat [data-body] { pointer-events: auto; cursor: pointer; } .scene { touch-action: none; } .scene [data-act] { cursor: pointer; }
+#cat { will-change: transform; pointer-events: none; } #cat [data-body], #cat [data-mouse] { pointer-events: auto; cursor: pointer; } .scene { touch-action: none; } .scene [data-act] { cursor: pointer; }
+.night-sky { opacity: 0; transition: opacity .8s; } .night .night-sky { opacity: 1; }
+.scene::after { content: ""; position: absolute; inset: 0; background: #1E2560; opacity: 0; transition: opacity .8s; pointer-events: none; } .scene.night::after { opacity: .36; }
+.wobble { transform-origin: 135px 90px; animation: wobble .6s; } @keyframes wobble { 25% { transform: rotate(7deg); } 60% { transform: rotate(-5deg); } }
+/* Slow drifting lights, never flashing */
+.disco { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.disco i { position: absolute; left: 50%; top: 45%; width: 46%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(#FF5FA8AA, #FF5FA800 70%); animation: drift 7s ease-in-out infinite alternate; }
+.disco i:nth-child(2) { left: 5%; background: radial-gradient(#5FA8FFAA, #5FA8FF00 70%); animation-delay: -2s; } .disco i:nth-child(3) { left: 28%; top: 5%; background: radial-gradient(#FFD25EAA, #FFD25E00 70%); animation-delay: -4s; }
+.disco svg { position: absolute; left: 29%; top: 0; height: 24%; animation: ball 1s ease-out; } @keyframes ball { from { transform: translateY(-100%); } }
+@keyframes drift { from { transform: translate(-22%, -14%); } to { transform: translate(24%, 16%); } }
 .toy { position: absolute; left: 12px; top: 12px; width: 68px; height: 68px; padding: 8px; border-radius: 50%; background: #fff; box-shadow: 0 4px 0 var(--line); } .toy svg { width: 100%; height: 100%; }
 .panel { background: var(--paper); overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: var(--gap); touch-action: pan-y; }
 .plays { display: grid; grid-template-columns: 1.6fr 1fr; gap: var(--gap); padding-bottom: 5px; }

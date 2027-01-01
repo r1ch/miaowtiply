@@ -1,3 +1,4 @@
+import { festive } from '../js/coats.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CATS } from '../js/config.js'
@@ -20,4 +21,9 @@ test('every cat can be drawn in every mood and at every level of trust', () => {
       assert.equal(html.includes('id="cat"'), !!spot(cat))
     }
   }
+})
+
+test('the cat dresses up on a few dates, and on the day of the month it was adopted', () => {
+  const on = (day, adopted = '2027-01-20') => festive(day, adopted)
+  assert.deepEqual(['2028-01-01', '2027-10-31', '2027-12-25', '2027-02-20', '2027-01-20', '2027-02-21'].map(d => on(d)), ['party', 'witch', 'santa', 'party', 'none', 'none'])
 })

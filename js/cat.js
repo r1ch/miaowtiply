@@ -34,7 +34,7 @@ const POSES = {
 
 // ---- Animations. keys: [seconds, what to change from the base pose], where '+hy' adds to it.
 // actor: something else in the scene, and where it is. move: small repeated motion on top. ----
-const both = v => ({ el: v, er: v })
+const both = v => ({ el: v, er: v }), floorOdd = v => Math.floor(v) % 2 > 0
 const ACTS = {
   glance: { len: 2.6, keys: [[0, { lx: -.9, gx: -.9, hr: -3 }], [1.1, { lx: .9, gx: .9, hr: 4, er: -8 }], [2.1, {}]] },
   tilt: { len: 2, keys: [[0, { hr: 17, hx: 6, pupil: .9, ...both(-7) }], [1.6, {}]] },
@@ -71,6 +71,47 @@ const ACTS = {
   hello: {
     base: 'reach', len: 3.2, keys: [[0, { happy: 0, pupil: 1, blush: 1, plx: -34, ply: -70, prx: 62, pry: -150, pads: 1, mo: .5, el: 0, er: 0 }], [1.3, { happy: 1, blush: 1, plx: -34, ply: -70, prx: 62, pry: -150, pads: 1, hr: -8 }], [2.7, { base: 'sit' }]], fx: [[.3, 'heart'], [1.4, 'heart']],
     move: (t, p) => { if (t > .2 && t < 2.6) { p.prx += sin(t * 11) * 13; p.hr += sin(t * 5.5) * 5 } }
+  },
+  // A special cat showing off. What fills the air comes from its coat.
+  magic: {
+    base: 'sit', len: 5, keys: [[0, { sq: .88, happy: 1 }], [.35, { base: 'reach', plx: -70, ply: -176, prx: 70, pry: -176, pads: 1, happy: 1, blush: 1, mo: .6, '+hy': -4 }], [4.2, { base: 'sit', happy: 1, blush: 1 }], [4.8, {}]],
+    fx: Array.from({ length: 22 }, (_, i) => [.5 + i * .16, 'magic']), move: (t, p) => { if (t > .4 && t < 4.1) { p.plx += sin(t * 7) * 9; p.prx += sin(t * 7) * 9; p.hr += sin(t * 3.5) * 7 } }
+  },
+  somersault: {
+    base: 'sit', len: 2.3, keys: [[0, { sq: .8, pupil: 1 }], [.3, { y: -135, roll: 360, sq: 1, happy: 1, plx: -34, ply: -50, prx: 34, pry: -50 }], [.85, { roll: 360, sq: .8, happy: 1 }], [1.15, { roll: 360, happy: 1, plx: -62, ply: -120, prx: 62, pry: -120, pads: 1, blush: 1 }], [2, { roll: 360 }]],
+    fx: [[1.1, 'star'], [1.15, 'star'], [1.25, 'heart']]
+  },
+  kiss: {
+    base: 'sit', len: 3, keys: [[0, { prx: 8, pry: -114, open: 0, happy: 1, blush: 1, ly: .2 }], [.9, { prx: 78, pry: -126, pads: 1, mo: .25, blush: 1, hr: 8, open: 1 }], [2.4, {}]],
+    fx: [[.95, 'kiss'], [1.1, 'kiss'], [1.3, 'kiss'], [1.5, 'kiss']]
+  },
+  juggle: {
+    base: 'sit', len: 6, keys: [[0, { ly: -.7, gy: -.8, pupil: .9, pads: 1 }], [4.8, { happy: 1, blush: 1 }], [5.6, {}]], actor: 'balls', at: () => [0, -104], fx: [[4.9, 'star'], [5, 'star']],
+    stage: (layer, t) => [...layer.children].forEach((ball, i) => { const u = (t * .85 + i / 3) % 1, way = floorOdd(t * .85 + i / 3) ? -1 : 1, k = min(1, max(0, (5 - t) * 3)); ball.setAttribute('transform', `translate(${n(way * (u - .5) * 124)} ${n(-sin(u * PI) * 168)})scale(${n(k * 10) / 10})`) }),
+    move: (t, p) => { if (t > 4.7) return; const s = sin(t * 10.7); p.plx = -60; p.prx = 60; p.ply = -84 - max(0, s) * 22; p.pry = -84 - max(0, -s) * 22; p.gx = s * .8; p.lx = s * .25 }
+  },
+  dream: { base: 'curl', len: 6.5, keys: [[0, {}], [3, { tongue: .7 }], [5, {}]], actor: 'dream', at: t => [-8, -176 + sin(t * 1.6) * 5], stage: (layer, t) => layer.lastElementChild.setAttribute('transform', `translate(${n(sin(t * 1.5) * 16)} ${n(cos(t * 3) * 4)})scale(${cos(t * 1.5) > 0 ? -1 : 1} 1)`), move: (t, p) => { p.el += max(0, sin(t * 9)) * 10 } },
+  hiccup: {
+    len: 4, keys: [[0, {}], [.3, { '+hy': -16, sq: 1.08, pupil: .2, mo: .5 }], [.5, { pupil: .6 }], [1.4, { '+hy': -18, sq: 1.1, pupil: .2, mo: .5 }], [1.6, { pupil: .6, gx: -.6 }], [2.5, { '+hy': -24, sq: 1.15, y: -22, pupil: .1, mo: .7 }], [2.75, { happy: 1, blush: 1 }], [3.6, {}]],
+    fx: [[.32, 'bubble'], [1.42, 'bubble'], [2.52, 'bubble'], [2.6, 'bubble']]
+  },
+  eek: {
+    base: 'sit', len: 3.2, keys: [[0, { y: -58, sq: 1.16, pupil: .1, mo: .7, ta: -60, tc: -30, plx: -44, ply: -70, prx: 44, pry: -70, ...both(-14) }], [.4, { sq: .88, pupil: .3 }], [.8, { lx: 1, gx: 1, ly: .7, gy: .8, hr: 10, hx: 12, pupil: .9 }], [2, { lx: 0, open: .6, hr: -6 }], [2.7, {}]]
+  },
+  bow: {
+    base: 'sit', len: 2.8, keys: [[0, { prx: -4, pry: -66 }], [.45, { prx: -4, pry: -66, '+hy': 40, ly: .9, open: 0, happy: .6, bh: 108, blush: 1 }], [1.6, { happy: 1, blush: 1, '+hy': -4 }], [2.4, {}]], fx: [[1.7, 'star'], [1.8, 'star']]
+  },
+  sing: {
+    base: 'sit', len: 5, keys: [[0, { '+hy': -6, hr: -10, ly: -.8, open: 0, mo: .4 }], [.5, { '+hy': -12, hr: -12, ly: -1, open: 0, mo: 1.3, ...both(14) }], [4.3, {}]], fx: [.6, 1.1, 1.7, 2.2, 2.8, 3.4, 3.9].map(t => [t, 'note']),
+    move: (t, p) => { if (t > .5 && t < 4.2) { p.mo += sin(t * 6) * .45; p.hr += sin(t * 2.5) * 5 } }
+  },
+  melt: {
+    base: 'loaf', len: 5.5, keys: [[0, { sq: .8, open: 0, happy: 1, blush: 1 }], [.7, { sq: .52, bw: 104, sw: 88, '+hy': 8, open: 0, happy: 1, blush: 1, tongue: .8, tl: 1.2 }], [4.6, { sq: .9, open: .5 }], [5.1, {}]], purr: true, fx: [.8, 1.3, 1.8, 2.3, 2.8, 3.3, 3.8].map(t => [t, 'heart'])
+  },
+  megasneeze: {
+    base: 'sit', len: 7, keys: [[0, { '+hy': -6, ly: -.4, open: .6, mo: .3 }], [.7, { '+hy': -2, open: .8 }], [1.1, { '+hy': -14, ly: -.8, open: .4, mo: .8, ...both(12) }], [1.7, { '+hy': -4, open: .8, gx: .7 }], [2.1, { '+hy': -24, ly: -1, open: 0, mo: 1.6, sq: 1.14, ...both(28) }], [2.9, { z: 1.5, y: 40, '+hy': 26, ly: 1, open: 0, mo: .4, sq: .76, ...both(-34) }], [3.4, { cross: .8, pupil: .4, hr: -9, tongue: .6, ...both(16) }], [6.3, {}]],
+    actor: 'dizzy', at: (t, nose) => [nose[0], nose[1] - 66], stage: (layer, t) => [...layer.children].forEach((e, i) => { const a = t * 4 + i * 2.1; e.setAttribute('transform', `translate(${n(cos(a) * 62)} ${n(sin(a) * 14)})scale(${t > 3.4 && t < 6.3 ? 1 : 0})`) }),
+    fx: Array.from({ length: 18 }, (_, i) => [2.92 + i * .012, 'burst']), move: (t, p) => { if (t > 3.5 && t < 6.3) { p.hr += sin(t * 4) * 9; p.hx += sin(t * 4) * 7 } }
   },
   wave: {
     base: 'sit', len: 2.9, keys: [[0, { prx: 62, pry: -124, pads: 1, mo: .5, blush: 1, hr: -5, pupil: .9 }], [1.1, { prx: 62, pry: -124, pads: 1, happy: 1, blush: 1, hr: -7 }], [2.4, {}]],
@@ -139,6 +180,7 @@ const HEAD = 'M0-50C36-50 61-31 64-1C67 30 40 49 0 49C-40 49-67 30-64-1C-61-31-3
 const FLUFF = 'M0-50C36-50 58-34 63-8L76-2L67 9L75 22L60 24C48 42 26 49 0 49C-26 49-48 42-60 24L-75 22L-67 9L-76-2L-63-8C-58-34-36-50 0-50Z'
 const EAR = 'M-25 8C-19-16-4-41 7-45C18-41 25-12 21 18Z'
 
+const blossom = (x, y, s, petal, heart) => `<g transform="translate(${x} ${y})scale(${s})"><g fill="${petal}"><circle cy="-9" r="8"/><circle cx="8.5" cy="-3" r="8"/><circle cx="5.5" cy="7" r="8"/><circle cx="-5.5" cy="7" r="8"/><circle cx="-8.5" cy="-3" r="8"/></g><circle r="5.5" fill="${heart}"/></g>`
 const HEAD_MARKS = {
   tabby: c => `<path d="M0-56v30M-16-54l4 22M16-54l-4 22M-72 2l20 4M-70 18l19 1M72 2l-20 4M70 18l-19 1" stroke="${c.marks}" stroke-width="7.5" stroke-linecap="round"/>`,
   spots: c => `<g fill="${c.marks}"><ellipse cx="-12" cy="-36" rx="6" ry="8"/><ellipse cx="12" cy="-36" rx="6" ry="8"/><circle cy="-22" r="4.5"/><circle cx="-56" cy="6" r="5"/><circle cx="-54" cy="20" r="4"/><circle cx="56" cy="6" r="5"/><circle cx="54" cy="20" r="4"/></g>`,
@@ -147,6 +189,9 @@ const HEAD_MARKS = {
   rosettes: c => `<path d="M-9-52l3 15M9-52l-3 15" stroke="${c.marks}" stroke-width="5" stroke-linecap="round"/><g fill="${c.a}" stroke="${c.marks}" stroke-width="4" stroke-dasharray="11 4"><circle cx="-24" cy="-36" r="6"/><circle cx="24" cy="-36" r="6"/><circle cx="-55" cy="6" r="5"/><circle cx="55" cy="6" r="5"/><circle cx="-52" cy="23" r="4"/><circle cx="52" cy="23" r="4"/></g>`,
   stars: c => `<path d="M9-41A13 13 0 1 0 9-19A10 10 0 1 1 9-41Z" fill="${c.a}"/><g fill="${c.b}"><circle cx="-34" cy="-30" r="2.2"/><circle cx="30" cy="-34" r="2.6"/><circle cx="-52" cy="-8" r="2"/><circle cx="52" cy="-10" r="2"/><circle cx="-54" cy="20" r="2.4"/><circle cx="55" cy="18" r="2.4"/></g>`,
   heart: c => `<path d="M0-16C-24-32-11-46 0-35C11-46 24-32 0-16Z" fill="${c.a}"/>`,
+  rainbow: c => `<g fill="none" stroke-width="5">${c.rings.map((k, i) => `<path d="M${-33 + i * 5}-32a${33 - i * 5} ${30 - i * 5} 0 0 1 ${66 - i * 10} 0" stroke="${k}"/>`).join('')}</g>`,
+  scales: c => `<path d="${[[-20, -36], [0, -36], [20, -36], [-10, -25], [10, -25], [0, -14]].map(([x, y]) => `M${x - 9} ${y}a9 9 0 0 0 18 0`).join('')}" fill="none" stroke="${c.marks}" stroke-width="2.5" stroke-linecap="round" opacity=".7"/>`,
+  petals: c => `<g fill="${c.a}"><circle cx="-54" cy="2" r="4"/><circle cx="54" cy="2" r="4"/></g>`,
   tuxedo: c => `<path d="M0-38C3-8 8 8 22 19C48 30 38 62 0 62S-48 30-22 19C-8 8-3-8 0-38Z" fill="${c.pale}"/>`
 }
 // Drawn for a sitting body, and stretched with it
@@ -155,6 +200,9 @@ const BODY_MARKS = {
   spots: c => `<g fill="${c.marks}"><circle cx="-40" cy="-78" r="6"/><circle cx="-50" cy="-54" r="7"/><circle cx="-38" cy="-34" r="5.5"/><circle cx="40" cy="-78" r="6"/><circle cx="50" cy="-54" r="7"/><circle cx="38" cy="-34" r="5.5"/></g>`,
   rosettes: c => `<g fill="${c.a}" stroke="${c.marks}" stroke-width="4.5" stroke-dasharray="13 5"><circle cx="-36" cy="-84" r="7"/><circle cx="-50" cy="-60" r="8"/><circle cx="-38" cy="-36" r="7"/><circle cx="36" cy="-84" r="7"/><circle cx="50" cy="-60" r="8"/><circle cx="38" cy="-36" r="7"/><circle cx="-58" cy="-30" r="5"/><circle cx="58" cy="-30" r="5"/></g>`,
   stars: c => `<g fill="${c.a}"><path d="M-42-74l2.5 6 6 2.5-6 2.5-2.5 6-2.5-6-6-2.5 6-2.5z"/><path d="M44-60l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/><path d="M-46-36l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></g><g fill="${c.b}"><circle cx="-28" cy="-52" r="2.2"/><circle cx="34" cy="-84" r="2.2"/><circle cx="36" cy="-32" r="2.5"/><circle cx="-54" cy="-54" r="2"/></g>`,
+  rainbow: c => `<g fill="none" stroke-width="7">${c.rings.map((k, i) => `<path d="M${-74 + i * 2} ${-88 + i * 7}q22 6 ${30 - i} ${20 - i}M${74 - i * 2} ${-88 + i * 7}q-22 6-${30 - i} ${20 - i}" stroke="${k}"/>`).join('')}</g>`,
+  scales: c => `<path d="${[0, 1, 2, 3, 4, 5].flatMap(r => [0, 1, 2, 3, 4, 5, 6].map(i => `M${-74 + i * 21 + r % 2 * 10} ${-112 + r * 17}a10.5 10 0 0 0 21 0`)).join('')}" fill="none" stroke="${c.marks}" stroke-width="2.5" opacity=".6"/>`,
+  petals: c => [[-42, -72], [44, -58], [-50, -36], [38, -88]].map(([x, y]) => blossom(x, y, .55, c.a, c.b)).join(''),
   patches: c => `<path d="M14-130c50 8 62 50 56 84-26 4-42-12-44-34-2-18-2-36-12-50z" fill="${c.a}"/><path d="M-74-66c22-2 34 10 32 30-2 16-16 26-34 24z" fill="${c.b}"/>`
 }
 const NECK = {
@@ -164,12 +212,29 @@ const NECK = {
 }
 const HAT = {
   flower: `<g transform="translate(34 -42)"><g fill="#FF8FB4" stroke="#D65A86" stroke-width="1.5"><circle cy="-10" r="8"/><circle cx="9.5" cy="-3" r="8"/><circle cx="6" cy="8" r="8"/><circle cx="-6" cy="8" r="8"/><circle cx="-9.5" cy="-3" r="8"/></g><circle r="6.5" fill="#FFD25E"/></g>`,
+  santa: `<path d="M-36-40C-30-82 4-96 30-84C46-78 52-62 50-50L38-58C36-48 36-44 36-40Z" fill="#D9364F" stroke="#9E2238" stroke-width="2.5" stroke-linejoin="round"/><path d="M-38-38Q0-52 38-38" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round"/><circle cx="48" cy="-48" r="9" fill="#fff"/>`,
+  witch: `<path d="M-24-44C-16-70-8-88 14-104C12-94 16-92 24-92C18-80 22-58 26-44Z" fill="#51407F" stroke="#33264F" stroke-width="2.5" stroke-linejoin="round"/><ellipse cy="-43" rx="48" ry="9" fill="#51407F" stroke="#33264F" stroke-width="2.5"/><path d="M-21-52Q2-44 24-52" fill="none" stroke="#FFB35C" stroke-width="7"/>`,
   party: `<path d="M-22-42L2-98 24-44Q0-34-22-42z" fill="#7C6BE0" stroke="#5546AE" stroke-width="2.5" stroke-linejoin="round"/><path d="M-14-60l26-5M-7-76l13-3" stroke="#FFD25E" stroke-width="6"/><circle cx="2" cy="-98" r="8" fill="#FF8FB4"/>`
 }
+// What a special cat is born with, on its head
+const CROWN = {
+  flowers: `<path d="M-40-38Q0-62 40-38" fill="none" stroke="#5FAE74" stroke-width="5" stroke-linecap="round"/>${[[-37, -38, '#FF9CC4'], [-19, -48, '#FFFFFF'], [0, -52, '#C9A6FF'], [19, -48, '#FFFFFF'], [37, -38, '#FF9CC4']].map(([x, y, k]) => blossom(x, y, .82, k, '#FFD25E')).join('')}`,
+  sea: `<g transform="translate(35 -42)rotate(14)"><path d="M0-17l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z" fill="#FF9F7A" stroke="#D9694A" stroke-width="2.5" stroke-linejoin="round"/><g fill="#FFE3D3"><circle r="2"/><circle cy="-8" r="1.5"/><circle cx="7" cy="-2" r="1.5"/><circle cx="-7" cy="-2" r="1.5"/></g></g><g fill="#FFF8F2" stroke="#D8C6D8" stroke-width="1.5"><circle cx="14" cy="-50" r="4.5"/><circle cx="3" cy="-52" r="3.5"/><circle cx="-6" cy="-52" r="3"/></g>`
+}
+const MANE = '<path d="M8-54C-30-62-58-36-62 6C-50-2-46-8-40-20C-40-8-44 2-48 8C-34 0-26-14-22-28C-14-34 0-40 8-54Z" fill="#FF9CC4"/><path d="M8-54C-20-58-42-42-50-14C-36-20-26-34-22-28C-14-34 0-40 8-54Z" fill="#C9A6FF"/><path d="M8-54C-10-54-28-46-36-32C-22-34-8-38 8-54Z" fill="#9FE0F0"/>'
+const HORN = '<path d="M-9-44L6-104L15-45Q3-38-9-44Z" fill="#FFD25E" stroke="#C98E1E" stroke-width="2.5" stroke-linejoin="round"/><path d="M-5-58l18 4M-1-72l12 3M2-86l7 2" stroke="#C98E1E" stroke-width="3" stroke-linecap="round"/>'
+const WING = '<path d="M0 0C14-58 84-88 104-54C114-26 74-4 22-2C64 2 88 26 68 46C44 62 12 34 0 0Z" fill="#E9CBFF" stroke="#B184DE" stroke-width="3" stroke-linejoin="round"/><path d="M12-8C32-44 72-62 86-46C90-30 56-14 12-8ZM14 8C38 10 62 24 56 36C42 44 22 26 14 8Z" fill="#FFD9EC"/><g fill="#FFF3B8"><circle cx="80" cy="-46" r="6"/><circle cx="52" cy="32" r="4.5"/></g>'
 const GLASSES = `<g fill="#fff" fill-opacity=".16" stroke="#C23B5E" stroke-width="5"><circle cx="-27" cy="3" r="21"/><circle cx="27" cy="3" r="21"/><path d="M-6 1q6-5 12 0M-48-1l-14-5M48-1l14-5" fill="none"/></g>`
-export const WEAR = { none: 'Nothing', collar: 'Bell collar', bow: 'Bow tie', bandana: 'Bandana', flower: 'Flower', party: 'Party hat', glasses: 'Glasses' }
+export const WEAR = { santa: 'Santa hat', witch: 'Witch hat', none: 'Nothing', collar: 'Bell collar', bow: 'Bow tie', bandana: 'Bandana', flower: 'Flower', party: 'Party hat', glasses: 'Glasses' }
 
 const FX = {
+  flake: '<path d="M0-11V11M-9.5-5.5L9.5 5.5M-9.5 5.5L9.5-5.5" stroke="#8FC4F5" stroke-width="3" stroke-linecap="round"/>',
+  comet: '<path d="M0 0L30-16" stroke="#FFE9A8" stroke-width="5" stroke-linecap="round"/><path d="M0-10l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#FFD25E"/>',
+  bubble: '<circle r="10" fill="#BDEBFA" fill-opacity=".55" stroke="#5FB4DC" stroke-width="2"/><circle cx="-3.5" cy="-4" r="2.5" fill="#fff"/>',
+  petal: '<path d="M0-9C8-6 8 6 0 9C-8 6-8-6 0-9Z" fill="#FF9CC4"/>',
+  dot: '<circle r="6" fill="#fff"/>',
+  kiss: '<path d="M0 8C-22-8-10-22 0-11C10-22 22-8 0 8Z" fill="#F0537F"/>',
+  burst: '<path d="M0-12l3.5 8.5 8.5 3.5-8.5 3.5L0 12l-3.5-8.5L-12 0l8.5-3.5z" fill="#FFD25E"/>',
   heart: '<path d="M0 8C-22-8-10-22 0-11C10-22 22-8 0 8Z" fill="#F0537F"/>',
   star: '<path d="M0-12l3.5 8.5 8.5 3.5-8.5 3.5L0 12l-3.5-8.5L-12 0l8.5-3.5z" fill="#FFD25E"/>',
   note: '<path d="M-3 7V-10l11-3V4" fill="none" stroke="#7C6BE0" stroke-width="3"/><g fill="#7C6BE0"><ellipse cx="-6" cy="7" rx="5" ry="4"/><ellipse cx="5" cy="4" rx="5" ry="4"/></g>',
@@ -179,12 +244,28 @@ const FX = {
   crumb: '<circle r="3.5" fill="#9A6440"/>',
   drop: '<path d="M0-7C6 1 5 6 0 6S-6 1 0-7Z" fill="#6CC3F0"/>'
 }
+// How each kind of particle flies: life, speed across, speed down, gravity, sway. The rest drift up.
+const spread = v => (random() - .5) * v
+const MOTION = {
+  crumb: () => [.7, spread(90), -60, 320], drop: () => [.7, spread(90), -60, 320],
+  sand: x => [1.2, Math.sign(x) * (30 + random() * 90), -190 - random() * 60, 320],
+  zed: () => [2.6, 16 + spread(46), -26], kiss: () => [1.7, 70 + random() * 50, -60 - random() * 40],
+  flake: () => [2.6, 0, 62, 0, 40], petal: () => [2.6, 0, 58, 0, 60], comet: () => [1.1, -130, 75], bubble: () => [2.4, spread(40), -50, 0, 34],
+  burst: () => [1.5, spread(620), -120 - random() * 260, 420]
+}
+const MOUSE = '<path d="M-16-8C-34-10-30-24-44-20" fill="none" stroke="#D99AA5" stroke-width="3.5" stroke-linecap="round"/><path d="M-18 0C-22-20 0-28 14-18C24-14 28-8 28-5C26 0 20 0 14 0Z" fill="#A9A3B8" stroke="#6F6882" stroke-width="2.5" stroke-linejoin="round"/><circle cx="8" cy="-21" r="8" fill="#F4B9C2" stroke="#6F6882" stroke-width="2.5"/><path d="M3-4Q9-9 10-16" fill="none" stroke="#E2456B" stroke-width="5"/><circle cx="18" cy="-11" r="2.2" fill="#1D1830"/><circle cx="28" cy="-6" r="2.5" fill="#EE7F8E"/>'
+const fish = 'M-16 0Q-4-13 10 0L20-8V8L10 0Q-4 13-16 0Z'
 const ACTOR = {
+  arch: `<g fill="none" stroke-width="9">${['#FF7A8A', '#FFB35C', '#FFE36B', '#7BD88F', '#6FB8F5', '#B48CF0'].map((k, i) => `<path d="M${-122 + i * 9} 60a${122 - i * 9} ${122 - i * 9} 0 0 1 ${244 - i * 18} 0" stroke="${k}"/>`).join('')}</g><g fill="#fff"><circle cx="-100" cy="62" r="20"/><circle cx="-122" cy="68" r="14"/><circle cx="-78" cy="68" r="14"/><circle cx="100" cy="62" r="20"/><circle cx="122" cy="68" r="14"/><circle cx="78" cy="68" r="14"/></g>`,
+  balls: ['#E2456B', '#5B7FE0', '#F2B33D'].map(k => `<g><circle r="13" fill="${k}"/><path d="M-9-6Q0 0 10-5M-10 3Q0 8 9 5M-3-12Q3 0-2 12" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2"/></g>`).join(''),
+  dizzy: [0, 1, 2].map(() => '<path d="M0-9l2.5 6.5 6.5 2.5-6.5 2.5L0 9l-2.5-6.5L-9 0l6.5-2.5z" fill="#FFD25E"/>').join(''),
+  dream: `<g fill="#fff" stroke="#C9C2E0" stroke-width="2.5"><circle cx="-34" cy="62" r="5"/><circle cx="-24" cy="46" r="8"/><path d="M-44 24C-70 20-66-14-42-14C-38-40 0-44 12-26C38-36 62-14 48 4C60 26 30 36 14 26C0 40-32 40-44 24Z"/></g><g transform="translate(0 0)"><path d="${fish}" fill="#5B9FE0"/><circle cx="-7" cy="-2" r="2" fill="#1D1830"/></g>`,
   butterfly: '<path d="M0 1V-9" stroke="#4B3A5E" stroke-width="3.5" stroke-linecap="round"/><path d="M0-9l-4-6M0-9l4-6" stroke="#4B3A5E" stroke-width="1.5"/><g data-wings><path d="M0-4C-6-20-23-18-20-7C-19-1-8 0 0-3C-12 0-16 11-8 12C-3 12-1 4 0-1Z" fill="#8C7BEA"/><path d="M0-4C6-20 23-18 20-7C19-1 8 0 0-3C12 0 16 11 8 12C3 12 1 4 0-1Z" fill="#8C7BEA"/><circle cx="-12" cy="-9" r="3" fill="#FFD25E"/><circle cx="12" cy="-9" r="3" fill="#FFD25E"/></g>',
   brush: '<g transform="rotate(68)"><rect x="-26" y="-9" width="52" height="15" rx="7" fill="#7C6BB0"/><rect x="24" y="-6" width="44" height="10" rx="5" fill="#9484C6"/><path d="M-20 6v9M-12 6v9M-4 6v9M4 6v9M12 6v9M20 6v9" stroke="#43386B" stroke-width="3" stroke-linecap="round"/></g>'
 }
 const FEATHER = '<path d="M0 0C-20 8-26 30-15 48C-2 40 8 20 0 0Z" fill="#E0559F"/><path d="M0 0C18 8 27 26 20 44C4 38-4 20 0 0Z" fill="#4FB0C6"/><path d="M0 0C-5 16-3 36 2 54C10 38 10 16 0 0Z" fill="#FFD25E"/><circle r="5" fill="#6B5B4B"/>'
 
+let end = [0, 0, 0]
 function tailPath(p, from = 0) {
   const parts = 10, pts = []
   let x = p.tx, y = p.ty
@@ -193,6 +274,7 @@ function tailPath(p, from = 0) {
     const a = (p.ta + p.tc * i / parts + p.sway * sin(p.beat - i * .45) * i / parts) * PI / 180, step = 12.5 * p.tl
     x += cos(a) * step; y += sin(a) * step
   }
+  end = [x, y, (p.ta + p.tc + p.sway * sin(p.beat - 4.5)) ] // the very tip, for anything that sits there
   const q = pts.slice(from)
   let d = `M${n(q[0][0])} ${n(q[0][1])}`
   for (let i = 1; i < q.length - 1; i++) d += `Q${n(q[i][0])} ${n(q[i][1])} ${n((q[i][0] + q[i + 1][0]) / 2)} ${n((q[i][1] + q[i + 1][1]) / 2)}`
@@ -211,7 +293,8 @@ function leg(p, side) {
 function parts(p) {
   const o = {}, w = p.bw, h = p.bh, s = p.sw, b = p.bx
   o.all = { transform: `translate(${n(p.x)} ${n(p.y)})rotate(${n(p.roll)} 0 -40)scale(${n(1000 / p.sq) / 1000} ${n(p.sq * 1000) / 1000})` }
-  o.shadow = { rx: n(max(w, abs(p.roll) * 1.3) * 1.16 * (1 + min(0, p.y + abs(p.roll) * .6) / 160)), cx: n(p.x + p.roll * .75) }
+  const lean = p.roll > 180 ? 0 : p.roll // right over is a somersault, not lying down
+  o.shadow = { rx: n(max(w, abs(lean) * 1.3) * 1.16 * max(.3, 1 + min(0, p.y + abs(lean) * .6) / 160)), cx: n(p.x + lean * .75) }
   const body = `M${n(b)} ${n(-h)}C${n(b + s * 1.1)} ${n(-h)} ${n(w * .98)} ${n(-h * .56)} ${n(w)} ${n(-h * .25)}C${n(w * 1.02)} -3 ${n(w * .7)} 0 0 0C${n(-w * .7)} 0 ${n(-w * 1.02)} -3 ${n(-w)} ${n(-h * .25)}C${n(-w * .98)} ${n(-h * .56)} ${n(b - s * 1.1)} ${n(-h)} ${n(b)} ${n(-h)}Z`
   o.clip = o.fill = o.edge = { d: body }
   o.marks = { transform: `scale(${n(w / .6) / 100} ${n(h / 1.26) / 100})` }
@@ -231,6 +314,9 @@ function parts(p) {
     o['paw' + k] = { transform: `translate(${n(l.x)} ${n(l.y)})scale(1 ${n((1 + up * .35) * 100) / 100})` }
     o['pad' + k] = { opacity: n(p.pads * up) }; o['toe' + k] = { opacity: n(1 - p.pads * up) }
   }
+  o.fin = { transform: `translate(${n(end[0])} ${n(end[1])})rotate(${n(end[2])})` }
+  const flap = .78 + .22 * sin(p.beat * (p.y < -25 ? 11 : 1.6))
+  for (const [k, side] of [['L', -1], ['R', 1]]) o['wing' + k] = { transform: `translate(${n(b + side * 14)} ${n(-h * .74)})scale(${n(side * flap * (1 - p.wrap * .45) * 100) / 100} ${n((1 - p.wrap * .35) * 100) / 100})` }
   o.neck = { transform: `translate(${n(p.hx * .75 + b * .25)} ${n(p.hy + 45)})rotate(${n(p.hr * .4)})`, opacity: n(clamp((-60 - p.hy) / 20, 0, 1)) }
   o.head = { transform: `translate(${n(p.hx)} ${n(p.hy)})rotate(${n(p.hr)})` }
   o.earL = { transform: `translate(${n(-38 - p.lx * 4)} ${n(-35 - p.ly * 3)})rotate(${n(-p.el)})scale(${n((1 + p.lx * .1) * 100) / -100} 1)` }
@@ -256,11 +342,14 @@ function parts(p) {
 
 let made = 0
 function markup(coat, wear, p) {
+  if (coat.horn && HAT[wear]) wear = 'bow' // nothing hides a unicorn's horn
   const c = finish(coat), fancy = !!c.top, id = `cat${++made}`, o = parts(p)
   const at = (k, more = '') => `data-p="${k}"${Object.entries(o[k] ?? {}).map(([a, v]) => ` ${a}="${v}"`).join('')}${more}`
   const fill = k => fancy ? `url(#${id}${k})` : c.fur, blend = (k, from, to, box) => fancy ? `<linearGradient id="${id}${k}" gradientUnits="userSpaceOnUse" x1="0" x2="0" ${box}><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient>` : ''
   const thick = c.plume ? 38 : c.fluffy ? 30 : 20, head = c.fluffy ? FLUFF : HEAD
-  const tail = k => `<g ${at('tail' + k)} fill="none" stroke-linecap="round" stroke-linejoin="round"><path ${at('tl' + k)} stroke="${c.line}" stroke-width="${thick + 5}"/><path ${at('tc' + k)} stroke="${c.tail}" stroke-width="${thick}"/>${c.pattern === 'tabby' ? `<path ${at('tr' + k)} stroke="${c.marks}" stroke-width="${thick}" stroke-linecap="butt" stroke-dasharray="8 15" stroke-dashoffset="-22"/>` : ''}${c.tip !== c.tail ? `<path ${at('tt' + k)} stroke="${c.tip}" stroke-width="${thick}"/>` : ''}</g>`
+  const ringLong = c.rings ? n(118 / c.rings.length) : 0, bare = !HAT[wear] // a hat goes in place of a horn or a crown
+  const wing = k => `<g ${at('wing' + k)}>${WING}</g>`
+  const tail = k => `<g ${at('tail' + k)} fill="none" stroke-linecap="round" stroke-linejoin="round"><path ${at('tl' + k)} stroke="${c.line}" stroke-width="${thick + 5}"/><path ${at('tc' + k)} stroke="${c.tail}" stroke-width="${thick}"/>${c.pattern === 'tabby' ? `<path ${at('tr' + k)} stroke="${c.marks}" stroke-width="${thick}" stroke-linecap="butt" stroke-dasharray="8 15" stroke-dashoffset="-22"/>` : ''}${(c.rings ?? []).map((ring, i) => `<path ${at('tr' + k)} stroke="${ring}" stroke-width="${thick}" stroke-linecap="${i === c.rings.length - 1 ? 'round' : 'butt'}" stroke-dasharray="${ringLong} 999" stroke-dashoffset="${n(-6 - i * ringLong)}"/>`).join('')}${c.fin ? `<g ${at('fin')}><path d="M-4-3C10-8 20-30 42-28C38-14 34-8 26 0C34 8 38 14 42 28C20 30 10 8-4 3Z" fill="${c.fin}" stroke="${c.line}" stroke-width="2.5" stroke-linejoin="round"/><path d="M12-5L32-20M12 5L32 20" stroke="#fff" stroke-opacity=".7" stroke-width="2.5" stroke-linecap="round"/></g>` : ''}${c.tip !== c.tail ? `<path ${at('tt' + k)} stroke="${c.tip}" stroke-width="${thick}"/>` : ''}</g>`
   const foot = k => `<g ${at('foot' + k)}><ellipse rx="21" ry="12" fill="${c.paws}" stroke="${c.line}" stroke-width="2.5"/><path d="M-6 2v7M6 2v7" stroke="${c.line}" stroke-width="2.5" stroke-linecap="round"/></g>`
   const limb = k => `<g ${at('leg' + k)}><path ${at('ll' + k)} fill="none" stroke="${c.line}" stroke-width="31" stroke-linecap="round"/><path ${at('lf' + k)} fill="none" stroke="${fill('g')}" stroke-width="26" stroke-linecap="round"/>
     <g ${at('paw' + k)}><ellipse rx="17" ry="12" fill="${c.paws}" stroke="${c.line}" stroke-width="2.5"/><path ${at('toe' + k)} d="M-5 3v6M5 3v6" stroke="${c.line}" stroke-width="2.5" stroke-linecap="round"/><g ${at('pad' + k)} fill="#F2949F"><ellipse cy="3" rx="7" ry="5"/><circle cx="-9" cy="-3" r="2.8"/><circle cx="-3" cy="-6.5" r="2.8"/><circle cx="3" cy="-6.5" r="2.8"/><circle cx="9" cy="-3" r="2.8"/></g></g></g>`
@@ -268,7 +357,7 @@ function markup(coat, wear, p) {
   const eye = k => `<g ${at('eye' + k)}><ellipse rx="16" ry="18" fill="${c.lash === '#2B2440' ? c.line : '#15131F'}"/><ellipse rx="14" ry="16" fill="${k === 'R' ? c.eye2 : c.eye}"/><ellipse ${at('pupil' + k)} ry="13" fill="#1D1830"/><g ${at('glint' + k)} fill="#fff"><circle cx="-5" cy="-7" r="4.8"/><circle cx="5" cy="6" r="2.4"/></g>${c.lashes ? `<path d="${k === 'L' ? 'M-14-8l-9-6M-10-14l-6-9' : 'M14-8l9-6M10-14l6-9'}" stroke="${c.lash}" stroke-width="3.5" stroke-linecap="round"/>` : ''}</g><path ${at('shut' + k)} fill="none" stroke="${c.lash}" stroke-width="4.5" stroke-linecap="round"/>`
   return `<defs><clipPath id="${id}b"><path ${at('clip')}/></clipPath><clipPath id="${id}h"><path d="${head}"/></clipPath>${blend('f', c.top, c.fur, 'y1="-50" y2="40"')}${blend('g', c.fur, c.low, 'y1="-110" y2="-8"')}</defs>
     <ellipse ${at('shadow')} cy="0" ry="11" fill="#2B2440" opacity=".16"/>
-    <g ${at('all')}>${tail('B')}
+    <g ${at('all')}>${c.wings ? wing('L') + wing('R') : ''}${tail('B')}
       <g clip-path="url(#${id}b)"><path ${at('fill')} fill="${fill('g')}"/><g ${at('marks')}>${BODY_MARKS[c.pattern]?.(c) ?? ''}<path d="M62-130V4H-60C10 0 46-34 40-130z" fill="${c.shade}" opacity=".35"/></g>${c.bib ? `<ellipse ${at('bib')} fill="${c.pale}"/>` : ''}</g>
       <path ${at('edge')} fill="none" stroke="${c.line}" stroke-width="2.5"/>
       ${foot('L')}${foot('R')}<g data-p="legsBack">${limb('L')}${limb('R')}</g>${tail('F')}
@@ -282,7 +371,7 @@ function markup(coat, wear, p) {
           ${eye('L')}${eye('R')}<path ${at('open')} fill="#8E2F47"/><path ${at('tongue')} fill="#F58A9B"/>
           <path d="M0 21v4.5q-7 8-13 1M0 25.5q7 8 13 1" fill="none" stroke="${c.mouth}" stroke-width="3" stroke-linecap="round"/>
           <path d="M-7 15Q0 12 7 15Q6 21 0 23Q-6 21-7 15Z" fill="#EE7F8E"/>${wear === 'glasses' ? GLASSES : ''}</g>
-        ${HAT[wear] ?? ''}</g>
+        ${c.horn ? MANE + (bare ? HORN : '') : ''}${bare ? CROWN[c.crown] ?? '' : ''}${HAT[wear] ?? ''}</g>
       <g data-p="legsFront"></g></g>`
 }
 const still = (base, more) => ({ ...POSES[base], sway: 0, beat: 0, ...more })
@@ -302,37 +391,50 @@ export const catPicture = (look, mood = 'awake', wear = 'none') =>
 export function liveCat(svg, options) {
   const cfg = { look: 'ginger', wear: 'none', rest: 'sit', at: { x: 0, y: 0, scale: 1 }, only: null, wait: 3, light: false, shy: false, dozy: false, onact() {}, ...options }
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
-  svg.innerHTML = `<g data-cat transform="translate(${cfg.at.x} ${cfg.at.y})scale(${cfg.at.scale})"><g data-body></g><g data-toy visibility="hidden"><path data-string fill="none" stroke="#6B5B4B" stroke-width="2.5"/><g data-feather>${FEATHER}</g></g><g data-actor visibility="hidden"></g><g data-fx></g></g>`
+  svg.innerHTML = `<g data-mouse visibility="hidden"><rect x="-50" y="-44" width="96" height="58" fill="transparent"/>${MOUSE}</g><g data-cat transform="translate(${cfg.at.x} ${cfg.at.y})scale(${cfg.at.scale})"><g data-body></g><g data-toy visibility="hidden"><path data-string fill="none" stroke="#6B5B4B" stroke-width="2.5"/><g data-feather>${FEATHER}</g></g><g data-actor visibility="hidden"></g><g data-fx></g></g>`
   const area = svg.parentNode // touches anywhere near the cat are noticed
   const $ = s => svg.querySelector(s), body = $('[data-body]'), fxLayer = $('[data-fx]'), holder = $('[data-cat]'), actorLayer = $('[data-actor]')
   const pos = still(cfg.rest), vel = {}, KEYS = Object.keys(SIT)
   let nodes, last, cache, act = null, time = 0, next = cfg.wait, blinkAt = 2, purr = 0, petting = 0, stroked = 0, heartIn = 0
   let queue = [], here = { ...cfg.at }, place = cfg.place ?? null, trip = null, wander = 16, moved = '', near = false
+  // Now and then a mouse runs along the skirting board
+  let mouse = null, mouseIn = cfg.places ? 50 + random() * 70 : Infinity
+  const mouseLayer = $('[data-mouse]')
+  const sendMouse = () => { if (calm || mouse) return; mouse = { x: 268, way: 1, t: 0, hop: 0, fast: 1 }; mouseLayer.setAttribute('visibility', 'visible') }
+  function scurry(dt) {
+    if (!mouse) { if ((mouseIn -= dt) < 0) sendMouse(); return }
+    mouse.t += dt; mouse.hop = max(0, mouse.hop - dt)
+    const still = mouse.t % 1.5 > 1.05 && !mouse.hop && mouse.fast === 1 // stops to sniff
+    if (!still) mouse.x += mouse.way * 105 * mouse.fast * dt
+    if (mouse.x > 500) { mouse = null; mouseIn = 60 + random() * 90; return mouseLayer.setAttribute('visibility', 'hidden') }
+    mouseLayer.setAttribute('transform', `translate(${n(mouse.x)} ${n(446 - sin(mouse.hop / .5 * PI) * 34 - (still ? 0 : abs(sin(mouse.t * 18)) * 3))})`)
+    mouseLayer.setAttribute('opacity', n(clamp(min(mouse.x - 264, 504 - mouse.x) / 14, 0, 1)))
+  }
   let look = null, toy = null, bat = null, frame = 0, before = 0, odd = made % 2 > 0, // cats side by side draw on different frames
      bits = []
 
   function dress() {
     body.innerHTML = markup(coatOf(cfg.look), cfg.wear, pos)
     nodes = {}; cache = {}; last = { L: false, R: false }
-    body.querySelectorAll('[data-p]').forEach(e => { nodes[e.dataset.p] = e })
+    body.querySelectorAll('[data-p]').forEach(e => (nodes[e.dataset.p] ??= []).push(e))
     draw()
   }
   function draw() {
     const o = parts(pos)
     for (const k in o) {
-      const e = nodes[k]; if (!e) continue
+      if (!nodes[k]) continue
       const was = cache[k] ??= {}
-      for (const a in o[k]) if (was[a] !== o[k][a]) e.setAttribute(a, was[a] = o[k][a])
+      for (const a in o[k]) if (was[a] !== o[k][a]) { was[a] = o[k][a]; for (const e of nodes[k]) e.setAttribute(a, was[a]) }
     }
     // a lifted paw passes in front of the face
-    for (const [k, y] of [['L', pos.ply], ['R', pos.pry]]) { const up = y < -62; if (up !== last[k]) { last[k] = up; nodes[up ? 'legsFront' : 'legsBack'].append(nodes['leg' + k]) } }
+    for (const [k, y] of [['L', pos.ply], ['R', pos.pry]]) { const up = y < -62; if (up !== last[k]) { last[k] = up; nodes[up ? 'legsFront' : 'legsBack'][0].append(nodes['leg' + k][0]) } }
   }
   function puff(kind, x, y) {
-    if (calm || bits.length > 13) return
+    if (calm || bits.length > 21) return
     const el = document.createElementNS('http://www.w3.org/2000/svg', 'g')
-    el.innerHTML = FX[kind]; fxLayer.append(el)
-    const falls = ['crumb', 'drop', 'sand'].includes(kind)
-    bits.push({ el, x, y, t: 0, life: kind === 'sand' ? 1.2 : falls ? .7 : kind === 'zed' ? 2.6 : 1.5, vx: kind === 'sand' ? Math.sign(x) * (30 + random() * 90) : (random() - .5) * (falls ? 90 : 46) + (kind === 'zed' ? 16 : 0), vy: kind === 'sand' ? -190 - random() * 60 : falls ? -60 : kind === 'zed' ? -26 : -52, g: falls ? 320 : 0, size: .8 + random() * .5 })
+    el.innerHTML = kind === 'dot' ? FX.dot.replace('#fff', pick(ACTOR.arch.match(/#[0-9A-F]{6}/g))) : FX[kind]; fxLayer.append(el)
+    const [life, vx, vy, g = 0, drift = 0] = MOTION[kind]?.(x) ?? [1.5, 0, -52]
+    bits.push({ el, x, y, t: 0, life, vx: vx + (MOTION[kind] ? 0 : (random() - .5) * 46), vy, g, drift, size: .8 + random() * .5 })
   }
   // Where the top of the head is now, allowing for a rolled over cat
   const crown = (dx = 0, dy = -48) => { const a = pos.roll * PI / 180, x = pos.hx + dx, y = pos.hy + dy + 40; return [pos.x + x * cos(a) - y * sin(a), pos.y - 40 + x * sin(a) + y * cos(a)] }
@@ -353,6 +455,8 @@ export function liveCat(svg, options) {
         const dx = toy.x - sx, dy = toy.y + 28 - sy, d = Math.hypot(dx, dy) || 1, r = min(d, 92)
         if (reach) { want[left ? 'plx' : 'prx'] = sx + dx / d * r; want[left ? 'ply' : 'pry'] = min(0, sy + dy / d * r + 10); want.pads = 1 }
       }
+    } else if (mouse && cfg.rest !== 'curl') {
+      want.lx = want.gx = clamp((mouse.x - here.x) / 110, -1, 1); want.ly = want.gy = .4; want.pupil = 1; want.el = want.er = -8; want.ta -= 20; want.wag = 16
     } else if (look && cfg.rest !== 'curl') { want.lx = look.x * .75; want.ly = look.y * .7; want.gx = look.x; want.gy = look.y; want.pupil = .75 }
     if (act) {
       let key = {}
@@ -374,6 +478,7 @@ export function liveCat(svg, options) {
   }
   function step(dt) {
     time += dt
+    if (!act && pos.roll > 180) pos.roll -= 360
     if (trip) {
       trip.t = min(1, trip.t + dt / trip.time)
       const k = trip.t, e = k * k * (3 - 2 * k), { from, to } = trip
@@ -386,6 +491,12 @@ export function liveCat(svg, options) {
     if (trip) { /* busy */ } else if (act) {
       const was = act.t; act.t += dt
       for (const [at, kind] of act.fx ?? []) if (was <= at && act.t > at) { if (kind === 'sand') { for (const side of [-1, 1]) puff(kind, side * (46 + random() * 18), -16); continue }
+        if (kind === 'magic') {
+          const m = coatOf(cfg.look).magic ?? 'star', above = MOTION[m] && m !== 'bubble'
+          puff(m, spread(260) + (m === 'comet' ? 70 : 0), above ? -290 + spread(50) : -40 - random() * 190); continue
+        }
+        if (kind === 'kiss') { puff(kind, 66, -140); continue }
+        if (kind === 'burst') { puff(kind, pos.hx, pos.hy + 26); continue }
         if (kind === 'whiff') { puff(kind, 74 + random() * 20, -40); continue }
         const low = kind === 'crumb' || kind === 'drop'; puff(kind, ...crown(low ? (random() - .5) * 40 : (random() - .5) * 90, low ? 34 : -50)) }
       if (act.t >= act.len) { const { after } = act; act = null; actorLayer.setAttribute('visibility', 'hidden'); next = 2 + random() * 3; if (queue.length) play([...queue], true); else if (after && place !== after) go(after) }
@@ -396,9 +507,9 @@ export function liveCat(svg, options) {
       next = 3 + random() * 4
       if (coatOf(cfg.look).twinkle) { puff('star', ...crown(-60, -30)); puff('star', ...crown(64, 40)) }
       if (cfg.only) play(pick(cfg.only), true)
-      else if (cfg.rest === 'curl') puff('zed', ...crown(-20, -46))
+      else if (cfg.rest === 'curl') random() < .3 ? play('dream', true) : puff('zed', ...crown(-20, -46))
       else if (cfg.shy) play(pick(['glance', 'tilt', 'slowBlink', 'twitch']), true)
-      else if (cfg.rest === 'sit') play(random() < .3 ? 'twitch' : random() < .25 ? pick(['sneeze', 'peekaboo', 'dance', 'butterfly', 'nuzzle']) : pick(coatOf(cfg.look).habits ?? ['glance', 'tilt', 'slowBlink', 'wash']), true)
+      else if (cfg.rest === 'sit') play(random() < .3 ? 'twitch' : random() < .25 ? pick(['sneeze', 'peekaboo', 'dance', 'butterfly', 'nuzzle', 'somersault', 'kiss', 'juggle', 'hiccup', 'magic', 'magic'].slice(0, coatOf(cfg.look).magic ? 11 : 9)) : pick(coatOf(cfg.look).habits ?? ['glance', 'tilt', 'slowBlink', 'wash']), true)
       else play(pick(['glance', 'tilt', 'slowBlink', 'twitch', 'yawn']), true)
     }
     if (petting > 0) {
@@ -409,6 +520,7 @@ export function liveCat(svg, options) {
       act.spot = act.at(act.t, [pos.hx + pos.lx * 12, pos.hy + pos.ly * 9 + 14])
       actorLayer.setAttribute('transform', `translate(${n(act.spot[0])} ${n(act.spot[1])})`)
       actorLayer.setAttribute('visibility', 'visible')
+      act.stage?.(actorLayer, act.t)
       actorLayer.querySelector('[data-wings]')?.setAttribute('transform', `scale(${n(abs(cos(act.t * (act.t > 3 && act.t < 5.3 ? 3 : 15))) * 70 + 30) / 100} 1)`)
     }
     const want = aim(time)
@@ -427,8 +539,8 @@ export function liveCat(svg, options) {
     if (blinkAt < .14 && !calm) pos.open = 0
     purr += ((petting > 0 || act?.purr ? 1 : 0) - purr) * min(1, dt * 5)
     if (!calm) pos.hx += sin(time * 75) * purr * .8
-    draw(); Object.assign(pos, real); stand()
-    for (const b of bits) { b.t += dt; b.vy += b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; const k = b.t / b.life; b.el.setAttribute('transform', `translate(${n(b.x)} ${n(b.y)})scale(${n(b.size * min(1, k * 6) * 100) / 100})`); b.el.setAttribute('opacity', n(min(1, (1 - k) * 3))); if (k >= 1) b.el.remove() }
+    draw(); Object.assign(pos, real); stand(); scurry(dt)
+    for (const b of bits) { b.t += dt; b.vy += b.g * dt; b.x += (b.vx + b.drift * sin(b.t * 4 + b.size * 9)) * dt; b.y += b.vy * dt; const k = b.t / b.life; b.el.setAttribute('transform', `translate(${n(b.x)} ${n(b.y)})scale(${n(b.size * min(1, k * 6) * 100) / 100})`); b.el.setAttribute('opacity', n(min(1, (1 - k) * 3))); if (k >= 1) b.el.remove() }
     bits = bits.filter(b => b.t < b.life)
     if (toy) {
       if (!toy.held) { toy.x = sin(time * 1.3) * 95; toy.y = -130 + sin(time * 2.1) * 75 }
@@ -458,7 +570,7 @@ export function liveCat(svg, options) {
     if (!svg.isConnected) return stop()
     frame = requestAnimationFrame(tick)
     // a resting cat is drawn on every other frame, to save the battery
-    const resting = !trip && !act && !toy && petting <= 0 && !bits.length
+    const resting = !mouse && !trip && !act && !toy && petting <= 0 && !bits.length
     if ((resting || cfg.light) && (odd = !odd)) return
     const dt = min(.05, (now - before) / 1000); before = now
     if (dt > 0) step(dt)
@@ -469,22 +581,28 @@ export function liveCat(svg, options) {
     if (Array.isArray(name)) name = name[0]
     if (!ACTS[name]) return
     if (calm) { if (quiet) return; const k = ACTS[name].keys.at(-2)?.[1] ?? {}; Object.assign(pos, POSES[k.base ?? ACTS[name].base ?? 'sit'], Object.fromEntries(Object.entries(k).filter(([p]) => p in SIT))); draw(); clearTimeout(play.t); play.t = setTimeout(() => { Object.assign(pos, POSES[cfg.rest]); draw() }, 1500); return }
+    const coat = coatOf(cfg.look)
+    if (name === 'magic' && !coat.magic) name = 'dance'
+    if (pos.roll > 180) pos.roll -= 360
     act = { ...ACTS[name], name, t: 0 }; petting = 0; actorLayer.setAttribute('visibility', 'hidden')
+    if (name === 'magic' && coat.arch) Object.assign(act, { actor: 'arch', at: t => [0, -232 + max(0, .6 - t) * 200 + max(0, t - 4.4) * 300] })
+    if (name === 'magic' && coat.wings) act.keys = act.keys.map(([t, k]) => t === .35 ? [t, { ...k, y: -76 }] : [t, k])
     if (act.actor) actorLayer.innerHTML = ACTOR[act.actor]
     if (!quiet) cfg.onact(name)
   }
 
   // ---- Touch ----
-  let down = null
+  let down = null, boops = 0, boopAt = -9
   const where = e => { const r = (down?.box ?? svg.getBoundingClientRect()), v = svg.viewBox.baseVal, k = min(r.width / v.width, r.height / v.height); return [((e.clientX - r.left - (r.width - v.width * k) / 2) / k + v.x - here.x) / here.scale, ((e.clientY - r.top - (r.height - v.height * k) / 2) / k + v.y - here.y) / here.scale] }
   const watch = (x, y) => { look = { x: clamp((x - pos.hx) / 110, -1, 1), y: clamp((y - pos.hy) / 110, -1, 1) } }
   const on = {
     pointerdown(e) {
       if (e.target.closest('button, [data-act]') || trip) return
       wander = max(wander, 10)
+      if (mouse && e.target.closest('[data-mouse]')) { mouse.hop = .5; mouse.fast = 2.6; cfg.onact('mouse'); if (!toy && cfg.rest === 'sit') play('eek', true); return }
       const box = svg.getBoundingClientRect(); down = { box }
       const [x, y] = where(e), hit = !!e.target.closest('[data-body]')
-      Object.assign(down, { x, y, hit, moved: 0 }); stroked = 0
+      Object.assign(down, { x, y, hit, tail: !!e.target.closest('[data-p^=tail]'), moved: 0 }); stroked = 0
       if (hit || toy) area.setPointerCapture(e.pointerId)
       if (toy) Object.assign(toy, { held: true, x, y }); else watch(x, y)
     },
@@ -499,20 +617,22 @@ export function liveCat(svg, options) {
       if (act && act.name !== 'tummy') act = null
       if (!act) { petting = .7; if (!stroked) cfg.onact('stroke') }
       stroked += far
-      if (stroked > 500 && y > pos.hy + 55 && cfg.rest === 'sit' && !act) play('tummy')
+      if (stroked > 2600 && cfg.rest === 'sit' && !act) { stroked = 1; play('melt') }
+      else if (stroked > 500 && y > pos.hy + 55 && cfg.rest === 'sit' && !act) play('tummy')
     },
     pointerup() {
       if (!down) return
-      const { x, y, hit, moved } = down; down = null
+      const { x, y, hit, tail, moved } = down; down = null
       if (toy) { toy.held = false; return }
       if (hit && moved < 14) {
         const nx = x - pos.hx, ny = y - pos.hy
         if (cfg.dozy) { petting = 1.6; cfg.onact('stroke') }
         else if (cfg.rest === 'curl') { play('wake'); cfg.rest = 'sit' }
         else if (cfg.shy) { play(pick(['tilt', 'slowBlink']), true); cfg.onact('stroke') }
-        else if (abs(nx) < 17 && ny > 2 && ny < 36) play('boop')
+        else if (tail && cfg.rest === 'sit') play('eek')
+        else if (abs(nx) < 17 && ny > 2 && ny < 36) { boops = time - boopAt < 2.5 ? boops + 1 : 1; boopAt = time; play(boops > 2 && cfg.rest === 'sit' ? 'megasneeze' : 'boop'); if (boops > 2) boops = 0 }
         else if (y > pos.hy + 60) play(pick(['knead', 'tummy']))
-        else play(pick(['meow', 'tilt', 'slowBlink']))
+        else play(pick(coatOf(cfg.look).magic ? ['meow', 'tilt', 'magic'] : ['meow', 'tilt', 'slowBlink', 'kiss']))
       }
       setTimeout(() => { if (!down) look = null }, 900)
     },
@@ -526,7 +646,7 @@ export function liveCat(svg, options) {
   dress(); wake()
 
   return {
-    play, go,
+    play, go, mouse: sendMouse,
     rest(name) { cfg.rest = name; act = null; next = 1.5; if (toy) setToy(false); if (calm) { Object.assign(pos, POSES[name]); draw() } },
     toy: setToy,
     wear(change) { Object.assign(cfg, change); dress() },

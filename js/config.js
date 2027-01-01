@@ -81,7 +81,11 @@ export const CATS = [
   { id: 'golden', special: true, price: 5000, look: 'Golden leopard', nature: 'Graceful. Walks as if the floor is a stage.' },
   { id: 'snowdrop', special: true, price: 6000, look: 'Snow white', nature: 'Calm and kind, with one blue eye and one gold.' },
   { id: 'moonlight', special: true, price: 7000, look: 'Moonlight', nature: 'Dreamy. Has real stars in that fluffy fur.' },
-  { id: 'candyfloss', special: true, price: 8000, look: 'Candyfloss', nature: 'Sweet as can be. Loves everyone.' }
+  { id: 'candyfloss', special: true, price: 8000, look: 'Candyfloss', nature: 'Sweet as can be. Loves everyone.' },
+  { id: 'rainbow', special: true, price: 10000, look: 'Rainbow', nature: 'Cheers everyone up, even on rainy days.' },
+  { id: 'mermaid', special: true, price: 12000, look: 'Mermaid', nature: 'Blows bubbles. Dreams of fish.' },
+  { id: 'unicorn', special: true, price: 15000, look: 'Unicorn', nature: 'Very rare. Makes wishes with that golden horn.' },
+  { id: 'fairy', special: true, price: 20000, look: 'Flower fairy', nature: 'The rarest of all. Flutters when nobody is looking.' }
 ]
 
 export const NAME_IDEAS = ['Biscuit', 'Pickle', 'Moon', 'Waffles', 'Pepper', 'Socks', 'Mango', 'Dot']
