@@ -31,6 +31,14 @@ Put that address in `api` in `js/config.js`, run `npm run stamp` and `npm test`,
 
 To change a stack that is already there, add `--update`.
 
+To undo an update, put back the server code from before it and deploy that:
+
+    git checkout COMMIT -- aws/api && ./aws/deploy.sh --profile PROFILE --bucket BUCKET --update
+
+## What it refuses
+
+A save is refused with a 409, and nothing is changed, if it does not follow the latest revision, or if it has less `earned`, fewer `rounds` or an older save format than the game already there. Coins can go down, as they are spent. The game then fetches what is online and asks the player. Choosing the older game, or starting the whole game again, sends `replace: true`, which allows it.
+
 ## See the players
 
     ./aws/players.sh --profile PROFILE

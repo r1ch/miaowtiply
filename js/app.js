@@ -801,7 +801,7 @@ function bought({ id, kind, opens, name, room }) {
 const held = {
   grownups: () => go(grownups),
   fresh: () => { device.setAside(); broken = null; state = G.newGame(); save(); go(place) },
-  restart: () => { state = G.newGame(); save(); go(place) }
+  restart: () => { state = G.newGame(); save(); device.setSync({ replace: true }); go(place) }
 }
 function keepScroll(screen) {
   const top = app.firstElementChild.scrollTop

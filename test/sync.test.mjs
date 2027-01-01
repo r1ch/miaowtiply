@@ -97,10 +97,32 @@ test('two windows sharing one revision: the one behind cannot send its old copy'
   assert.deepEqual([JSON.parse(row.state).coins, a.log], [265, []])
 })
 
+test('a window still on the old version, sending an old copy, is refused by the server and asked', async () => {
+  const { tablet, store } = world(), a = tablet(), online = async () => JSON.parse((await store.read(a.device.id)).state).coins
+  Object.assign(a.state, { earned: 750, rounds: 5 }); a.earn(265); await a.sync.now()
+  a.state = { ...a.state, coins: 115, earned: 600, rounds: 4 }; a.device.setSync({ dirty: true })
+  await a.sync.now() // as the old version did: straight to sending, with the latest revision
+  assert.deepEqual([a.log, await online(), a.state.coins], [['clash'], 265, 115])
+  for (let i = 0; i < 3; i++) await a.sync.now()
+  assert.deepEqual(a.log, ['clash']) // asked once, not over and over
+  await a.sync.settle('mine')
+  assert.deepEqual([await online(), a.device.sync.replace, a.device.sync.dirty], [115, false, false])
+})
+
+test('choosing to start again while offline still counts once online, and only once', async () => {
+  const { tablet, store, net } = world(), a = tablet(), online = async () => JSON.parse((await store.read(a.device.id)).state)
+  Object.assign(a.state, { earned: 750, rounds: 5 }); a.earn(265); await a.sync.now()
+  net.up = false
+  a.state = newGame(); a.earn(0); a.device.setSync({ replace: true }); await a.sync.now()
+  a.state.earned = 10; a.earn(10); await a.sync.now()
+  net.up = true; await a.sync.pull()
+  assert.deepEqual([a.log, (await online()).earned, a.device.sync.replace], [[], 10, false])
+})
+
 test('starting the whole game again is not mistaken for an older copy', async () => {
   const { tablet, store } = world(), a = tablet()
   Object.assign(a.state, { earned: 600, rounds: 4 }); a.earn(115); await a.sync.now()
-  a.state = newGame(); a.earn(0); await a.sync.pull()
+  a.state = newGame(); a.earn(0); a.device.setSync({ replace: true }); await a.sync.pull()
   assert.deepEqual([a.log, JSON.parse((await store.read(a.device.id)).state).coins], [[], 0])
 })
 

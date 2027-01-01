@@ -159,6 +159,7 @@ export function deviceStore(storage = globalThis.localStorage, { makeId = newId,
     },
 
     // revision: the server's copy this game follows. dirty: changes not sent yet. sent: saves whose reply has not come.
+    // replace: the player chose this game over the one online, even if that has more in it.
     get sync() { return { revision: 0, dirty: true, sent: [], ...JSON.parse(storage.getItem(syncKey(id)) ?? '{}') } },
     setSync(change) { storage.setItem(syncKey(id), JSON.stringify({ ...device.sync, ...change })) }
   }

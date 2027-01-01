@@ -20,8 +20,14 @@ function checked(state) {
   return text
 }
 
+// What has been earned, the rounds played and the save format only ever go up, so a game with less is an older copy.
+// Games from before the counters have neither number, and neither holds them back.
+const isOlder = (state, than) => than.earned > state.earned || than.rounds > state.rounds || than.version > state.version
+
 // The player ID is the only key to a game. It comes in the x-player header and is never logged.
 // Each save names the revision it follows (0 for the first), so an older device cannot overwrite newer progress.
+// Nor can an older copy that borrows the latest revision, as two windows on one device once did, unless the player chose it:
+// then the game sends replace: true.
 export function routes(store) {
   return {
     'GET /game': async ({ player }) => {
@@ -31,7 +37,12 @@ export function routes(store) {
     },
     'PUT /game': async ({ player, body }) => {
       if (!Number.isInteger(body.revision) || body.revision < 0) throw new Problem(400, 'Say which revision this follows.')
-      if (!await store.write(player, checked(body.state), body.revision)) throw new Problem(409, 'There is newer progress. Load it first.')
+      const text = checked(body.state), newer = () => new Problem(409, 'There is newer progress. Load it first.')
+      if (body.revision && body.replace !== true) {
+        const row = await store.read(player)
+        if (row && isOlder(body.state, JSON.parse(row.state))) throw newer()
+      }
+      if (!await store.write(player, text, body.revision)) throw newer() // only if nothing has been saved since that look
       return { revision: body.revision + 1 }
     }
   }

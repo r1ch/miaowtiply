@@ -30,7 +30,7 @@ export function createSync({ api, device, getState, onFresh, onClash, onNewer, p
   // The server has something this device has not seen
   function meet(theirs) {
     const mine = device.sync
-    if (theirs.state.saved && mine.sent.includes(theirs.state.saved)) { // our own save, whose reply got lost
+    if (theirs.state.saved && mine.sent.includes(theirs.state.saved) && (mine.replace || !isOlder(getState(), theirs.state))) { // our own save, whose reply got lost
       device.setSync({ revision: theirs.revision, sent: [] })
       return push()
     }
@@ -45,14 +45,14 @@ export function createSync({ api, device, getState, onFresh, onClash, onNewer, p
   async function push() {
     if (clash || problem() || !device.sync.dirty) return // a game that will not open is never sent
     if (!device.sync.revision && isBlank(getState())) return // nothing worth sending yet
-    const id = device.id, state = structuredClone(getState())
+    const id = device.id, state = structuredClone(getState()), { replace } = device.sync
     device.setSync({ sent: [...device.sync.sent, state.saved].slice(-20) })
     try {
-      const r = await call('PUT', id, { revision: device.sync.revision, state })
+      const r = await call('PUT', id, { revision: device.sync.revision, state, ...replace && { replace } })
       if (id !== device.id) return
       if (r.ok) {
         const { revision } = await r.json()
-        if (revision > 0) device.setSync({ revision, dirty: getState().saved !== state.saved, sent: [] })
+        if (revision > 0) device.setSync({ revision, dirty: getState().saved !== state.saved, sent: [], replace: false })
       }
       else if (r.status === 409) {
         const theirs = await look(id)
@@ -63,7 +63,7 @@ export function createSync({ api, device, getState, onFresh, onClash, onNewer, p
 
   // At the very revision this device follows, the server should never be ahead. If it is, this device has gone back to
   // an older copy, which must not replace the newer one unasked.
-  const wentBack = theirs => device.sync.dirty && isOlder(getState(), theirs.state)
+  const wentBack = theirs => device.sync.dirty && !device.sync.replace && isOlder(getState(), theirs.state)
 
   async function pull() {
     if (clash || problem() === 'newer') return
@@ -96,7 +96,7 @@ export function createSync({ api, device, getState, onFresh, onClash, onNewer, p
       const theirs = clash
       clash = null
       if (keep === 'theirs') { device.take(device.id, theirs.state, theirs.revision); return onFresh(theirs.state) }
-      device.setSync({ revision: theirs.revision, dirty: true })
+      device.setSync({ revision: theirs.revision, dirty: true, replace: true })
       await queue(push)
     }
   }
