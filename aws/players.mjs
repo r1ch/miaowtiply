@@ -14,6 +14,9 @@ export function summarise({ Items }, fullIds = false) {
       'save format': game.version,
       stage: STAGES[game.stage] ?? game.stage,
       coins: game.coins,
+      // Counted since save format 4, so less than the whole story for older games
+      earned: game.earned ?? '-',
+      rounds: game.rounds ?? '-',
       answered: facts.reduce((n, f) => n + f.seen, 0),
       learned: facts.filter(isLearned).length
     }

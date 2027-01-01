@@ -62,6 +62,13 @@ export const catPortrait = (id, mood) =>
   `<svg viewBox="-110 -222 220 230" aria-hidden="true">${sitting(catById(id), mood)}</svg>`
 
 const ITEMS = {
+  garden: `<rect x="28" y="84" width="258" height="354" rx="8" fill="#fff"/><rect x="40" y="96" width="234" height="342" fill="#9AD8F4"/><circle cx="88" cy="134" r="18" fill="#FFE07A"/><g fill="#fff"><ellipse cx="206" cy="132" rx="28" ry="10"/><ellipse cx="190" cy="124" rx="16" ry="10"/></g>
+    <path d="M40 250q60-44 120-12 60-34 114 4v196H40z" fill="#8CCB74"/><path d="M40 300q110-38 234 0v138H40z" fill="#6FB65C"/>
+    <path d="M206 250h12v-54h-12z" fill="#8F5B34"/><circle cx="212" cy="184" r="30" fill="#4E9A55"/><circle cx="192" cy="196" r="18" fill="#4E9A55"/><g fill="#E2655A"><circle cx="200" cy="182" r="5"/><circle cx="222" cy="174" r="5"/><circle cx="220" cy="198" r="5"/></g>
+    <path d="M62 290v-34M82 290v-42M102 290v-32" stroke="#4E9A55" stroke-width="5"/><circle cx="62" cy="252" r="10" fill="#F08AB0"/><circle cx="82" cy="242" r="10" fill="#FFD25E"/><circle cx="102" cy="254" r="10" fill="#9484C6"/><g fill="#fff"><circle cx="62" cy="252" r="3.5"/><circle cx="82" cy="242" r="3.5"/><circle cx="102" cy="254" r="3.5"/></g>
+    <path d="M150 262q8-14 18-3 11-10 16 4-2 12-17 15-15-3-17-16z" fill="#fff" opacity=".9"/>
+    <path d="M152 96h10v342h-10z" fill="#fff"/><path d="M162 340h112v98H162z" fill="#fff"/><rect x="240" y="352" width="42" height="60" rx="14" fill="#7C6BB0"/><path class="sway" d="M246 362q0-4 15-4t15 4v38h-30z" fill="#DCEBFA"/>`,
+  certificate: `<path d="M578 62l-34 20M578 62l34 20" stroke="#6B5B4B" stroke-width="3"/><circle cx="578" cy="62" r="4" fill="#6B5B4B"/><rect x="526" y="80" width="104" height="74" rx="5" fill="#D99F26"/><rect x="534" y="88" width="88" height="58" fill="#FFFBEF"/><path d="M546 100h64M554 110h48" stroke="#4A5C90" stroke-width="5" stroke-linecap="round"/><g fill="#BF3F63"><ellipse cx="562" cy="134" rx="7" ry="5.5"/><circle cx="553" cy="128" r="3"/><circle cx="559" cy="122" r="3"/><circle cx="566" cy="122" r="3"/><circle cx="571" cy="128" r="3"/></g><path d="M596 132l-5 16 7-4 7 4-5-16z" fill="#24785A"/><circle cx="598" cy="128" r="9" fill="#2F9A73"/>`,
   perch: `<path d="M292 262h216v20H292z" fill="#B77B4B"/><path d="M304 244h192q12 0 12 18H292q0-18 12-18z" fill="#F08A7B"/><path d="M322 282v22l-14-22M478 282v22l14-22" fill="#8F5B34"/>`,
   tree: `<path d="M676 158h22v292h-22zM728 262h20v188h-20z" fill="#D9BE94"/><path d="M676 180h22M676 200h22M676 220h22M676 240h22M676 300h22M676 320h22M676 340h22M728 290h20M728 310h20M728 400h20" stroke="#B7976A" stroke-width="5"/><rect x="636" y="144" width="98" height="20" rx="10" fill="#7C6BB0"/><rect x="690" y="248" width="96" height="20" rx="10" fill="#7C6BB0"/><rect x="630" y="356" width="130" height="78" rx="12" fill="#9484C6"/><circle cx="676" cy="398" r="26" fill="#43386B"/><rect x="624" y="434" width="162" height="20" rx="8" fill="#7C6BB0"/>`,
   post: `<rect x="560" y="290" width="30" height="156" fill="#D9BE94"/><path d="M560 308h30M560 326h30M560 344h30M560 362h30M560 380h30M560 398h30M560 416h30" stroke="#B7976A" stroke-width="5"/><rect x="546" y="276" width="58" height="20" rx="10" fill="#E2655A"/><rect x="524" y="440" width="102" height="18" rx="8" fill="#E2655A"/><path d="M604 290v40" stroke="#6B5B4B" stroke-width="3"/><circle cx="604" cy="338" r="10" fill="#F2C14B"/>`,
@@ -76,7 +83,7 @@ const FULL = {
   water: '<ellipse cx="363" cy="547" rx="34" ry="6" fill="#9FD8F2"/>',
   feed: '<path d="M434 547q8-15 18-9 10-11 22 0 16-4 22 9z" fill="#8A5A38"/>'
 }
-const DRAW_ORDER = ['perch', 'tree', 'post', 'carrier', 'food', 'bed', 'litter', 'feather', 'bowls']
+const DRAW_ORDER = ['garden', 'certificate', 'perch', 'tree', 'post', 'carrier', 'food', 'bed', 'litter', 'feather', 'bowls']
 
 // cat: { look, level, mood, lap, shiny, hungry } or null
 export function room({ items, justBought, cat, done = {}, label }) {
@@ -104,7 +111,7 @@ export function room({ items, justBought, cat, done = {}, label }) {
 }
 
 // Little picture of one item for the shop
-const BOX = { perch: '284 232 232 84', tree: '616 136 180 326', post: '516 268 120 198', carrier: '28 260 220 190', bed: '40 446 260 116', litter: '552 434 236 136', bowls: '314 530 200 58', food: '466 348 94 120', feather: '186 474 130 110' }
+const BOX = { garden: '20 78 274 366', certificate: '520 56 116 104', perch: '284 232 232 84', tree: '616 136 180 326', post: '516 268 120 198', carrier: '28 260 220 190', bed: '40 446 260 116', litter: '552 434 236 136', bowls: '314 530 200 58', food: '466 348 94 120', feather: '186 474 130 110' }
 export const itemIcon = id => `<svg viewBox="${BOX[id]}" aria-hidden="true">${ITEMS[id]}</svg>`
 
 export const coin = '<svg class="coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#D99F26"/><circle cx="12" cy="12" r="8.5" fill="#FFD25E"/><g fill="#B97D12"><ellipse cx="12" cy="14.5" rx="3.6" ry="2.8"/><circle cx="7.6" cy="11.4" r="1.5"/><circle cx="10.4" cy="8.8" r="1.5"/><circle cx="13.6" cy="8.8" r="1.5"/><circle cx="16.4" cy="11.4" r="1.5"/></g></svg>'

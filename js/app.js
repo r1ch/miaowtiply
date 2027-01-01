@@ -1,5 +1,5 @@
 // The screens. Rules live in game.js, round.js and learning.js.
-import { HOME_ITEMS, EXTRAS, CARE, CATS, NAME_IDEAS, NAME_LENGTH, VISIT, TABLES, LEARNED, ONLINE } from './config.js'
+import { HOME_ITEMS, EXTRAS, CARE, CATS, NAME_IDEAS, NAME_LENGTH, VISIT, VISITOR, TABLES, LEARNED, ONLINE } from './config.js'
 import * as G from './game.js'
 import { createRound } from './round.js'
 import { record, pickRound, pickVisit, isLearned } from './learning.js'
@@ -34,11 +34,11 @@ const fact = q => { const { a, b, division } = parse(q.id); return division ? `$
 
 function go(screen) { sayBox.classList.remove('show'); show = screen; show() }
 let sayTimer
-function say(text) {
-  sayBox.textContent = text
+function say(text, fromVisitor) {
+  sayBox.innerHTML = `${fromVisitor ? visitor : ''}<span>${esc(text)}</span>`
   sayBox.classList.add('show')
   clearTimeout(sayTimer)
-  sayTimer = setTimeout(() => sayBox.classList.remove('show'), 3200)
+  sayTimer = setTimeout(() => sayBox.classList.remove('show'), fromVisitor ? 5000 : 3200)
 }
 
 // ---- Opening, updating and online saving ----
@@ -126,24 +126,84 @@ function place(justBought) {
     <header class="top"><h1>${caring ? esc(cat.name) : 'Miaowtiply'}</h1><span class="purse price">${coin}${num(state.coins)}</span>
       <button class="gear" data-act="gate" aria-label="Grown-ups"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></header>
     <div class="scene">${room({
-      items: state.items, justBought, done: now?.done, label: caring ? `Your home, with ${esc(cat.name)}` : 'Your home',
+      items: state.stage === 'home' ? state.items : [...state.items, 'certificate'], justBought, done: now?.done, label: caring ? `Your home, with ${esc(cat.name)}` : 'Your home',
       cat: caring && { look: cat.look, level, lap, shiny: now.shiny, hungry: now.hungry, mood: ['purring', 'lap'].includes(level) ? 'happy' : 'awake' }
     })}</div>
-    <div class="panel">${caring ? carePanel(now) : homePanel()}</div></div>`
+    <div class="panel">${caring ? carePanel(now) : state.stage === 'choose' ? savingPanel() : homePanel()}</div></div>`
   app.querySelector('.panel').scrollTop = scroll
 }
 
 const plays = () => `<div class="plays"><button class="btn go" data-act="practise">${paw} Practise</button><button class="btn" data-act="race">Race</button></div>`
 
 const shop = (list, first = '') => `<ul class="list">${first}${list.map(i => {
-  const have = state.items.includes(i.id), can = state.coins >= i.price
-  return `<li><button class="thing ${have ? 'have' : can ? 'can' : ''}" data-act="buy" data-id="${i.id}" ${have ? 'disabled' : ''}>${itemIcon(i.id)}
-    <span>${i.name}<small>${have ? 'In your home' : can ? 'Tap to buy' : `${num(i.price - state.coins)} more coins`}</small></span>${have ? '' : price(i.price)}</button></li>`
+  const have = state.items.includes(i.id), cost = G.priceOf(state, i), can = state.coins >= cost, saving = state.goal?.id === i.id
+  const note = have ? 'In your home' : can ? 'Tap to buy' : saving ? 'You are saving for this' : `${num(cost - state.coins)} more coins${i.big ? '. Tap to save up' : ''}`
+  return `<li><button class="thing ${have ? 'have' : can ? 'can' : saving ? 'saving' : ''}" data-act="${i.big ? 'big' : 'buy'}" data-id="${i.id}" ${have ? 'disabled' : ''}>${itemIcon(i.id)}
+    <span>${i.name}<small>${note}</small></span>${have ? '' : price(cost)}</button></li>`
 }).join('')}</ul>`
 
+// ---- Saving up, for a cat or a big thing ----
+
+const isCat = item => CATS.includes(item)
+const picture = (item, mood) => isCat(item) ? catPortrait(item.id, mood) : itemIcon(item.id)
+const bar = ({ have, price }) => `<span class="fill" aria-hidden="true"><i style="width:${have / price * 100}%"></i></span><span>${num(have)} of ${num(price)}</span>`
+
+function goalCard() {
+  const g = G.goalNow(state)
+  return !g ? '' : `<button class="saving-for" data-act="${isCat(g.item) ? 'cat' : 'big'}" data-id="${g.item.id}">${picture(g.item, 'happy')}
+    <span><b>${g.ready ? 'You have enough for' : 'Saving up for'} ${g.item.name ?? g.item.look}</b>${bar(g)}</span></button>`
+}
+
+const left = cost => `You will have ${num(state.coins - cost)} ${state.coins - cost === 1 ? 'coin' : 'coins'} left.` // shown before anything big is bought
+
+function bigThing(id) {
+  const item = EXTRAS.find(i => i.id === id), cost = G.priceOf(state, item), can = state.coins >= cost, saving = state.goal?.id === id
+  app.innerHTML = `<div class="moment side"><div class="hero thing-pic">${itemIcon(id)}</div><div><h1>${item.name}</h1><div class="big">${price(cost)}</div>
+    ${can ? `<p>${left(cost)}</p>` : `<div class="progress">${bar({ have: state.coins, price: cost })}</div>`}
+    ${can ? `<button class="btn go" data-act="buy" data-id="${id}">Buy it</button>` : saving ? `<button class="btn" data-act="save-for" data-id="">Stop saving for this</button>` : `<button class="btn go" data-act="save-for" data-id="${id}">Save up for this one</button>`}
+    <button class="btn plain" data-act="home">Back</button></div></div>`
+}
+
+// Where all this is going: home, then the visit, then a cat
+const things = n => `${n} more ${n === 1 ? 'thing' : 'things'}`
+const house = '<svg viewBox="0 0 60 52" aria-hidden="true"><path d="M30 4L4 27h7v21h38V27h7z" fill="#E2655A"/><path d="M11 27h38v21H11z" fill="#F6D9CF"/><path d="M25 32h10v16H25z" fill="#8F5B34"/></svg>'
+const waiting = count => `<div class="waiting" aria-hidden="true">${CATS.slice(0, count).map(c => catPortrait(c.id)).join('')}</div>`
+
+function goalPath() {
+  const needed = G.stillNeeded(state), passed = state.stage !== 'home', goal = G.goalNow(state)
+  const at = passed ? (goal?.ready ? 4 : 3) : needed ? 1 : 2
+  const words = passed ? '' : needed ? `${things(needed)}, then the visit!` : ''
+  const step = (n, picture, name) => `<span class="step ${n === at ? 'now' : n < at ? 'past' : ''}">${picture}<span>${name}${n < at ? ' ✓' : ''}</span></span>`
+  const label = passed ? 'Meet the cats' : `${words || 'Your home is ready for the visit'} Hear from ${VISITOR} again.`
+  return `<button class="goal" data-act="${passed ? 'meet' : 'letter'}" aria-label="${label}">
+    <span class="steps">${step(1, house, 'Get home ready')}<i></i>${step(2, visitor, `${VISITOR} visits`)}<i></i>${step(3, coin, 'Save up')}<i></i>${step(4, waiting(1), 'Bring cat home')}</span>
+    ${words ? `<b>${words}</b>` : ''}</button>`
+}
+
 const homePanel = () => G.homeReady(state)
-  ? `<div class="news"><span>Your home is ready for a cat!</span><button class="btn go" data-act="visit">Ask for a home visit</button></div>${plays()}${shop(HOME_ITEMS)}`
-  : `${plays()}<h2>Get your home ready for a cat</h2>${shop(HOME_ITEMS)}`
+  ? `${goalPath()}<button class="btn go invite" data-act="visit">Your home is ready! Invite ${VISITOR}</button>${plays()}${shop(HOME_ITEMS)}`
+  : `${goalPath()}${plays()}<h2>Get your home ready for a cat</h2>${shop(HOME_ITEMS)}`
+
+const savingPanel = () => `${goalPath()}${state.goal
+  ? `${goalCard()}${plays()}<button class="btn plain" data-act="meet">See all the cats</button>`
+  : `<button class="btn go invite" data-act="meet">Choose a cat to save up for</button>${plays()}<p>Every cat is waiting at the adoption centre. Play rounds to earn coins, then bring yours home.</p>`}`
+
+// The visitor's letter: shown once by itself, and again whenever the path is tapped
+function letter() {
+  const needed = G.stillNeeded(state), have = HOME_ITEMS.length - needed
+  const then = 'After that, you choose a cat to save up for, and bring it home!'
+  const lines = !needed ? ['You have everything a cat needs!', 'Invite me. Then you can choose a cat to save up for.']
+    : have ? [`You have ${have} ${have === 1 ? 'thing' : 'things'} for a cat already. Well done!`, `Get ${things(needed)}, then I will visit to see if your home is ready.`, then]
+    : ["I'm coming to see if your home is ready for a cat!", `Get ${needed} things for your home, then I will visit.`, then]
+  app.innerHTML = `<div class="moment side letter"><div class="who">${visitor}</div><div><ul class="says"><li><b>Hello! I'm ${VISITOR} from the cat adoption centre.</b></li>${lines.map(l => `<li>${l}</li>`).join('')}</ul>
+    ${waiting(6)}<div class="row">${needed ? '<button class="btn go" data-act="home">Let\'s go!</button>' : `<button class="btn go" data-act="visit">Invite ${VISITOR}</button><button class="btn plain" data-act="home">Later</button>`}</div></div></div>`
+}
+
+function ready(justBought) {
+  app.innerHTML = `<div class="moment side"><div class="ready-room">${room({ items: state.items, justBought, label: 'Your home, ready for a cat' })}</div><div><h1>Your home is ready!</h1>
+    ${waiting(6)}<p>Pass ${VISITOR}'s visit, then choose one of these cats to save up for.</p>
+    <button class="btn go invite" data-act="visit">Invite ${VISITOR}</button><button class="btn plain" data-act="home">Later</button></div></div>`
+}
 
 function carePanel(now) {
   const { cat } = state, name = esc(cat.name)
@@ -158,7 +218,7 @@ function carePanel(now) {
     : now.vet === 'soon' ? `<div class="news"><span>Vet check-up in ${now.vetIn} ${now.vetIn === 1 ? 'day' : 'days'}. It costs ${CARE.vet.price} coins.</span></div>` : ''
   return `<p>${mood}</p>
     <div class="jobs">${job('water', 'Fresh water', 'Water is fresh')}${job('feed', 'Feed', 'Fed today')}${job('litter', 'Clean litter', 'Litter is clean')}</div>
-    ${vet}${plays()}<h2>Treats for ${name}</h2>
+    ${vet}${goalCard()}${plays()}<h2>Treats for ${name}</h2>
     ${shop(EXTRAS, `<li><button class="thing ${now.shiny ? 'have' : state.coins >= CARE.groom.price ? 'can' : ''}" data-act="groom" ${now.shiny ? 'disabled' : ''}>
       <svg viewBox="0 0 60 52" aria-hidden="true"><rect x="6" y="8" width="48" height="16" rx="8" fill="#7C6BB0"/><path d="M12 24v16M20 24v16M28 24v16M36 24v16M44 24v16" stroke="#43386B" stroke-width="4" stroke-linecap="round"/></svg>
       <span>Grooming<small>${now.shiny ? 'Lovely and shiny' : 'Brushed until shiny'}</small></span>${now.shiny ? '' : price(CARE.groom.price)}</button></li>`)}`
@@ -239,7 +299,7 @@ function submit() {
   const result = round.answer(Number(quiz.typed))
   // Timed to the last number typed, so finding OK does not count against anyone
   if (result.first) record(state, result.question.id, { right: result.right, ms: quiz.lastKey - quiz.asked, today: today() })
-  state.coins += result.coins
+  G.earn(state, result.coins)
   save()
   showTrack()
   if (result.right) {
@@ -263,6 +323,7 @@ function endQuiz() {
     save()
     return go(passed ? visitPassed : visitAgain)
   }
+  state.rounds++
   if (kind === 'race') quiz.race = { ms: performance.now() - began, ...G.finishRace(state, performance.now() - began) }
   save()
   go(roundOver)
@@ -274,7 +335,7 @@ function roundOver() {
     : race.isBest ? `<p>New best! ${secs(race.ms)}. Your old best was ${secs(race.before)}.</p>`
     : `<p>You took ${secs(race.ms)}. Your best is still ${secs(race.before)}.</p>`
   app.innerHTML = `<div class="moment">${state.cat ? `<div class="hero">${catPortrait(state.cat.look, 'happy')}</div>` : ''}<h1>${round.firstTime === round.total ? 'Every one right first time!' : 'Round finished'}</h1>
-    <div class="big">+${round.coins} ${coin}</div><p>${round.firstTime} of ${round.total} right first time.</p>${time}
+    <div class="big">+${round.coins} ${coin}</div><p>${round.firstTime} of ${round.total} right first time.</p>${time}${goalCard()}
     ${round.missed.length ? `<p>Worth another look:</p><div class="sums">${round.missed.map(q => `<span>${fact(q)}</span>`).join('')}</div>` : ''}
     <div class="row"><button class="btn go" data-act="home">${state.cat ? `Back to ${esc(state.cat.name)}` : 'Back home'}</button><button class="btn" data-act="${kind === 'race' ? 'race' : 'practise'}">Play again</button></div></div>`
 }
@@ -282,8 +343,8 @@ function roundOver() {
 // ---- Home visit ----
 
 function visitStart() {
-  app.innerHTML = `<div class="moment side"><div class="who">${visitor}</div><div><ul class="says"><li>Hello! I'm Jo from the adoption centre.</li>${HOME_ITEMS.map(i => `<li>${i.praise}</li>`).join('')}
-    <li>Now I have ${VISIT.questions} questions for you. Get ${VISIT.pass} right and you can choose a cat. Take your time.</li></ul>
+  app.innerHTML = `<div class="moment side"><div class="who">${visitor}</div><div><ul class="says"><li>Hello! It's ${VISITOR}. Can I look around?</li>${HOME_ITEMS.map(i => `<li>${i.praise}</li>`).join('')}
+    <li>Now I have ${VISIT.questions} questions for you. Get ${VISIT.pass} right and your home is approved. Then you can choose a cat to save up for. Take your time.</li></ul>
     <div class="row"><button class="btn go" data-act="visit-go">I'm ready</button><button class="btn plain" data-act="home">Not yet</button></div></div></div>`
 }
 function visitAgain() {
@@ -294,21 +355,33 @@ function visitAgain() {
     <div class="row"><button class="btn go" data-act="practise">Practise</button><button class="btn plain" data-act="home">Back home</button></div></div>`
 }
 function visitPassed() {
-  app.innerHTML = `<div class="moment"><div class="who">${visitor}</div><h1>${quiz.round.firstTime} right. You passed!</h1>
-    <p>This is a wonderful home for a cat. Come and meet them.</p><button class="btn go" data-act="meet">Meet the cats</button></div>`
+  app.innerHTML = `<div class="moment side party"><div class="award">${itemIcon('certificate')}</div><div><h1>${quiz.round.firstTime} right. You passed!</h1>
+    <p>Your home is now an approved cat home. Your certificate is going up on the wall.</p><p>Come and meet the cats, and choose one to save up for.</p><button class="btn go" data-act="meet">Meet the cats</button></div>
+    <div class="confetti" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i style="left:${i * 4.2}%;animation-delay:${i * 7 % 12 / 10}s"></i>`).join('')}</div></div>`
 }
 
 // ---- Choosing ----
 
 function choose() {
-  app.innerHTML = `<div class="moment"><h1>Who will you take home?</h1><div class="cats">${CATS.map(c =>
-    `<button data-act="pick" data-id="${c.id}">${catPortrait(c.id)}${c.look}<small>${c.nature}</small></button>`).join('')}</div></div>`
+  const cats = [...CATS].sort((a, b) => a.price - b.price)
+  app.innerHTML = `<div class="moment"><h1>Who will you save up for?</h1><p>You have ${num(state.coins)} coins. You can change your mind any time, and your coins stay yours.</p><div class="cats">${cats.map(c =>
+    `<button class="${state.goal?.id === c.id ? 'on' : ''}" data-act="cat" data-id="${c.id}">${catPortrait(c.id)}${c.look}${price(G.priceOf(state, c))}${state.goal?.id === c.id ? '<small>You are saving for this cat</small>' : ''}</button>`).join('')}</div>
+    <div class="soon"><div class="waiting" aria-hidden="true">${catPortrait('grey')}</div><span>Very special cats are coming soon. You can keep earning and wait for one.</span></div>
+    <button class="btn plain" data-act="home">Back home</button></div>`
+}
+function oneCat(id) {
+  const c = CATS.find(c => c.id === id), cost = G.priceOf(state, c), can = state.coins >= cost, saving = state.goal?.id === id
+  app.innerHTML = `<div class="moment side"><div class="hero arrive">${catPortrait(id, 'happy')}</div><div><h1>${c.look}</h1><p>${c.nature}${saving ? ' So happy to see you, and waiting for you here at the adoption centre!' : ''}</p>
+    <div class="big">${price(cost)}</div>${can ? `<p>You have enough! ${left(cost)}</p>` : `<div class="progress">${bar({ have: state.coins, price: cost })}</div>`}
+    <div class="row">${can ? `<button class="btn go" data-act="pick" data-id="${id}">Take this cat home</button>` : saving ? '<button class="btn go" data-act="practise">Earn more coins</button>' : `<button class="btn go" data-act="save-for" data-id="${id}">Save up for this one</button>`}
+    <button class="btn plain" data-act="meet">${saving ? 'See all the cats' : 'Look at the others'}</button>${saving ? '<button class="btn plain" data-act="home">Back home</button>' : ''}</div></div></div>`
 }
 function naming() {
   app.innerHTML = `<div class="moment side"><div class="hero">${catPortrait(picked.look, 'happy')}</div><div>
     <h1>What is your cat's name?</h1><input id="name" maxlength="${NAME_LENGTH}" aria-label="Cat's name" placeholder="Type or tap a name" autocomplete="off" autocapitalize="words" value="${esc(picked.name)}">
     <div class="row">${NAME_IDEAS.map(n => `<button class="chip" data-act="name" data-id="${n}">${n}</button>`).join('')}</div>
-    <div class="row"><button class="btn go" id="adopt" data-act="adopt" ${G.cleanName(picked.name) ? '' : 'disabled'}>Bring your cat home</button><button class="btn plain" data-act="meet">Look again</button></div></div></div>`
+    <p>${left(G.priceOf(state, CATS.find(c => c.id === picked.look)))}</p>
+    <div class="row"><button class="btn go" id="adopt" data-act="adopt" ${G.cleanName(picked.name) ? '' : 'disabled'}>Bring your cat home ${price(G.priceOf(state, CATS.find(c => c.id === picked.look)))}</button><button class="btn plain" data-act="meet">Look again</button></div></div></div>`
 }
 
 // ---- Grown-ups ----
@@ -398,10 +471,11 @@ const acts = {
     const wasPlaying = quiz
     quiz = null
     if (broken) return go(stuck)
-    go(state.stage === 'choose' ? choose : place)
+    go(place)
     if (updater.moveIfSafe()) return
-    if (sync.clash) go(compare)
-    else if (wasPlaying) sync.now()
+    if (sync.clash) return go(compare)
+    if (wasPlaying) sync.now()
+    if (state.stage === 'home' && !state.met) { state.met = true; save(); go(letter) }
   },
   retry: () => { openGame(); acts.home(); updater.check() },
   'keep-mine': async () => { if (other) other = null; else await sync.settle('mine'); acts.home() },
@@ -412,11 +486,24 @@ const acts = {
   next: () => nextQuestion(),
   buy: id => {
     if (!G.buy(state, id)) return say('Play a round to earn more coins.')
-    save(); place(id)
+    save()
+    if (state.stage !== 'home') return go(() => { show = place; place(id) })
+    const left = G.stillNeeded(state)
+    if (!left) return go(() => ready(id))
+    place(id)
+    say(`${HOME_ITEMS.find(i => i.id === id).praise} ${things(left)} to get!`, true)
   },
+  letter: () => go(letter),
   visit: () => go(visitStart),
   'visit-go': () => startQuiz('visit'),
   meet: () => { quiz = null; go(choose) },
+  cat: id => { quiz = null; go(() => oneCat(id)) },
+  big: id => { quiz = null; go(() => bigThing(id)) },
+  'save-for': id => {
+    if (!G.setGoal(state, id || null)) return
+    save(); acts.home()
+    if (id) say('Great choice! Every round gets you closer.')
+  },
   pick: id => { picked = { look: id, name: '' }; go(naming) },
   name: id => { picked.name = id; naming() },
   adopt: () => {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { deviceStore, upgrade, findId, newId, isBlank, SCHEMA } from '../js/save.js'
 import { record } from '../js/learning.js'
-import { newGame, adopt } from '../js/game.js'
+import { newGame, adopt, setGoal } from '../js/game.js'
 import { KEEP, TABLES } from '../js/config.js'
 import { factsFor } from '../js/facts.js'
 
@@ -26,7 +26,7 @@ for (const { name, text } of fixtures) {
     test(`${name} upgrades with everything kept${withCat ? ', with a cat and unknown fields' : ''}`, () => {
       const before = JSON.parse(text)
       if (withCat) {
-        if (!before.cat) { before.stage = 'choose'; adopt(before, 'grey', 'Moon', '2027-01-01') }
+        if (!before.cat) { before.stage = 'choose'; before.coins += 2500; assert.ok(adopt(before, 'grey', 'Moon', '2027-01-01')) }
         before.fromTheFuture = { a: 1 }
         before.facts['2x3'].note = 'kept'
       }
@@ -62,6 +62,24 @@ test('the 1s stop being asked, but their history and a grown-up\'s own choice of
   for (const tables of [[2, 5, 10], [1, 2], [1, 2, 3, 4, 5, 6, 7, 8, 9]]) {
     assert.deepEqual(upgrade({ ...old, settings: { tables, later: 'on' } }).settings, { tables, later: 'on' })
   }
+})
+
+test("the visitor's letter is only for those still getting their home ready", () => {
+  const at = stage => upgrade({ ...JSON.parse(first), stage, cat: stage === 'care' ? { name: 'Moon' } : null }).met
+  assert.deepEqual([at('home'), at('choose'), at('care'), newGame().met], [false, true, true, false])
+})
+
+test('a cat already adopted, and things bought at the old prices, stay at no cost', () => {
+  const old = { ...JSON.parse(fixtures.find(f => f.name === 'schema-3.json').text), coins: 35 }
+  old.items.push('feather', 'perch', 'tree')
+  const now = upgrade(old)
+  assert.deepEqual([now.cat, now.items, now.coins, now.goal, now.stage], [old.cat, old.items, 35, null, 'care'])
+})
+
+test('having passed the visit without choosing, the cats are there to save up for', () => {
+  const now = upgrade(JSON.parse(fixtures.find(f => f.name === 'schema-3-choosing.json').text))
+  assert.deepEqual([now.stage, now.coins, now.goal, now.cat], ['choose', 120, null, null])
+  assert.ok(setGoal(now, 'calico'))
 })
 
 test('a migration that fails leaves the save alone and says so', () => {

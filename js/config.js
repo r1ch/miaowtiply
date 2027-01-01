@@ -31,9 +31,10 @@ export const HOME_ITEMS = [
   { id: 'carrier', name: 'Cat carrier', price: 450, praise: 'A carrier, for a safe trip home.' },
   { id: 'litter', name: 'Litter tray', price: 350, praise: 'The litter tray is in a good quiet spot.' },
   { id: 'bowls', name: 'Food and water bowls', price: 250, praise: 'Bowls for food and water. Perfect.' },
-  { id: 'food', name: 'First bag of food', price: 200, praise: 'And dinner is ready and waiting!' }
+  { id: 'food', name: 'First bag of food', price: 200, praise: 'Dinner is ready and waiting!' }
 ]
 
+export const VISITOR = 'Jo'
 export const VISIT = { questions: 12, pass: 10 }
 
 export const CARE = {
@@ -45,9 +46,11 @@ export const CARE = {
 }
 
 export const EXTRAS = [
-  { id: 'feather', name: 'Feather toy', price: 300 },
-  { id: 'perch', name: 'Window perch', price: 900 },
-  { id: 'tree', name: 'Cat tree', price: 1500 }
+  { id: 'feather', name: 'Feather toy', price: 500 },
+  // Big ones can be saved up for, with a picture and a bar on the home screen
+  { id: 'perch', name: 'Window perch', price: 3000, big: true },
+  { id: 'tree', name: 'Cat tree', price: 8000, big: true },
+  { id: 'garden', name: 'Cat garden and cat flap', price: 20000, big: true }
 ]
 
 // Trust = number of days with food, water and a clean tray. It never goes down.
@@ -59,13 +62,14 @@ export const TRUST = [
   { at: 7, id: 'lap', text: '{cat} trusts you enough to sit on your lap.' }
 ]
 
+// Anyone already saving for a cat keeps the price they were shown, if it goes up later
 export const CATS = [
-  { id: 'ginger', look: 'Ginger tabby', nature: 'Cheeky. Always first to breakfast.', fur: '#E8924A', dark: '#B9602A', pale: '#FBE3C6', eye: '#4F8A3C', pattern: 'tabby' },
-  { id: 'black', look: 'Black cat', nature: 'Shy and gentle. Loves a quiet cuddle.', fur: '#3B3A48', dark: '#242330', pale: '#4D4C5D', eye: '#F2C14B', pattern: 'plain' },
-  { id: 'grey', look: 'Fluffy grey', nature: 'Sleepy. Naps are a hobby.', fur: '#93A1B3', dark: '#6A788B', pale: '#DCE3EB', eye: '#D9822B', pattern: 'fluffy' },
-  { id: 'calico', look: 'Calico', nature: 'Bossy. Knows exactly what to ask for.', fur: '#FBF6EE', dark: '#D9CDBD', pale: '#FFFFFF', eye: '#5B9A6F', pattern: 'patches' },
-  { id: 'cream', look: 'Cream with dark ears', nature: 'Chatty. Has an opinion on everything.', fur: '#F0E1C8', dark: '#6B4E3D', pale: '#FAF2E3', eye: '#3F86C6', pattern: 'points' },
-  { id: 'tuxedo', look: 'Black and white', nature: 'Brave. Explores every cupboard.', fur: '#34405A', dark: '#222B40', pale: '#FFFFFF', eye: '#8CB84A', pattern: 'tuxedo' }
+  { id: 'ginger', price: 3000, look: 'Ginger tabby', nature: 'Cheeky. Always first to breakfast.', fur: '#E8924A', dark: '#B9602A', pale: '#FBE3C6', eye: '#4F8A3C', pattern: 'tabby' },
+  { id: 'black', price: 2500, look: 'Black cat', nature: 'Shy and gentle. Loves a quiet cuddle.', fur: '#3B3A48', dark: '#242330', pale: '#4D4C5D', eye: '#F2C14B', pattern: 'plain' },
+  { id: 'grey', price: 2500, look: 'Fluffy grey', nature: 'Sleepy. Naps are a hobby.', fur: '#93A1B3', dark: '#6A788B', pale: '#DCE3EB', eye: '#D9822B', pattern: 'fluffy' },
+  { id: 'calico', price: 4000, look: 'Calico', nature: 'Bossy. Knows exactly what to ask for.', fur: '#FBF6EE', dark: '#D9CDBD', pale: '#FFFFFF', eye: '#5B9A6F', pattern: 'patches' },
+  { id: 'cream', price: 4000, look: 'Cream with dark ears', nature: 'Chatty. Has an opinion on everything.', fur: '#F0E1C8', dark: '#6B4E3D', pale: '#FAF2E3', eye: '#3F86C6', pattern: 'points' },
+  { id: 'tuxedo', price: 3000, look: 'Black and white', nature: 'Brave. Explores every cupboard.', fur: '#34405A', dark: '#222B40', pale: '#FFFFFF', eye: '#8CB84A', pattern: 'tuxedo' }
 ]
 
 export const NAME_IDEAS = ['Biscuit', 'Pickle', 'Moon', 'Waffles', 'Pepper', 'Socks', 'Mango', 'Dot']

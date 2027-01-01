@@ -2,9 +2,13 @@
 import { HOME_ITEMS, VISIT, CARE, EXTRAS, TRUST, TABLES, CATS, NAME_LENGTH } from './config.js'
 
 export const newGame = () => ({
-  version: 3, // the save's shape: see save.js
+  version: 4, // the save's shape: see save.js
   stage: 'home', // home -> choose -> care
+  met: false, // has the visitor's first letter been shown?
   coins: 0,
+  earned: 0, // coins ever earned, and rounds and races finished, to help set prices
+  rounds: 0,
+  goal: null, // { id, price } of the cat or big thing being saved up for
   items: [],
   facts: {},
   daily: {},
@@ -25,13 +29,42 @@ const pay = (state, price) => {
   return true
 }
 
-export function buy(state, id) {
-  const item = (state.stage === 'care' ? EXTRAS : HOME_ITEMS).find(i => i.id === id)
-  if (!item || state.items.includes(id) || !pay(state, item.price)) return false
-  state.items.push(id)
+export function earn(state, coins) {
+  state.coins += coins
+  state.earned += coins
+}
+
+// What can be saved up for now: a cat after the visit, then the big things
+const goals = state => state.stage === 'choose' ? CATS : state.stage === 'care' ? EXTRAS.filter(i => i.big && !state.items.includes(i.id)) : []
+
+// The price shown when saving began is kept, so it can go down but never up
+export const priceOf = (state, item) => state.goal?.id === item.id ? Math.min(state.goal.price, item.price) : item.price
+
+// Changing the goal costs nothing. null stops saving for anything.
+export function setGoal(state, id) {
+  const item = goals(state).find(i => i.id === id)
+  if (id !== null && !item) return false
+  if (state.goal?.id !== id) state.goal = item ? { id, price: item.price } : null
   return true
 }
 
+// { item, price, have, ready } or null
+export function goalNow(state) {
+  const item = state.goal && goals(state).find(i => i.id === state.goal.id)
+  if (!item) return null
+  const price = priceOf(state, item)
+  return { item, price, have: Math.min(state.coins, price), ready: state.coins >= price }
+}
+
+export function buy(state, id) {
+  const item = (state.stage === 'care' ? EXTRAS : HOME_ITEMS).find(i => i.id === id)
+  if (!item || state.items.includes(id) || !pay(state, priceOf(state, item))) return false
+  state.items.push(id)
+  if (state.goal?.id === id) state.goal = null
+  return true
+}
+
+export const stillNeeded = state => HOME_ITEMS.filter(i => !state.items.includes(i.id)).length
 export const homeReady = state => HOME_ITEMS.every(i => state.items.includes(i.id))
 
 export function finishVisit(state, rightAnswers) {
@@ -44,7 +77,9 @@ export const cleanName = name => String(name ?? '').replace(/\s+/g, ' ').trim().
 
 export function adopt(state, look, name, today) {
   name = cleanName(name)
-  if (state.stage !== 'choose' || !name || !CATS.some(c => c.id === look)) return false
+  const chosen = CATS.find(c => c.id === look)
+  if (state.stage !== 'choose' || !name || !chosen || !pay(state, priceOf(state, chosen))) return false
+  state.goal = null
   state.cat = {
     look, name, adopted: today, trust: 0, meals: CARE.mealsInFirstBag,
     fed: null, watered: null, cleaned: null, caredFor: null,

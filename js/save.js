@@ -4,7 +4,7 @@
 // `migrations` and adding a fixture in test/fixtures. See CLAUDE.md.
 import { newGame } from './game.js'
 
-export const SCHEMA = 3
+export const SCHEMA = 4
 
 // Each step takes a save from that schema to the next one, and keeps any field it does not know.
 const migrations = {
@@ -14,7 +14,10 @@ const migrations = {
     facts: Object.fromEntries(Object.entries(s.facts).map(([id, f]) => [id, { scored: 0, right: 0, times: [], ...f }]))
   }),
   // The 1s are no longer asked, unless a grown-up had chosen their own tables. Their history stays.
-  2: s => ({ ...s, version: 3, settings: { ...s.settings, tables: String(s.settings.tables) === '1,2,3,4,5,6,7,8,9,10' ? s.settings.tables.slice(1) : s.settings.tables } })
+  2: s => ({ ...s, version: 3, settings: { ...s.settings, tables: String(s.settings.tables) === '1,2,3,4,5,6,7,8,9,10' ? s.settings.tables.slice(1) : s.settings.tables } }),
+  // Saving up for a cat or a big thing was added, with the visitor's letter for those still getting
+  // their home ready. Coins earned and rounds are counted from now on. Nothing owned changes.
+  3: s => ({ met: s.stage !== 'home', earned: 0, rounds: 0, goal: null, ...s, version: 4 })
 }
 
 export class SaveProblem extends Error {

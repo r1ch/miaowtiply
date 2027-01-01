@@ -12,6 +12,7 @@ const withCat = (coins = 0) => {
   s.coins = 2250
   for (const i of HOME_ITEMS) G.buy(s, i.id)
   G.finishVisit(s, 10)
+  s.coins = 3000
   G.adopt(s, 'ginger', 'Biscuit', T)
   s.coins = coins
   return s
@@ -74,8 +75,8 @@ test('the visit needs the whole home and 10 right, and failing costs nothing', (
   assert.equal(s.stage, 'choose')
 })
 
-test('adopting is free and needs a name', () => {
-  const s = G.newGame(); s.stage = 'choose'; s.coins = 7
+test('adopting needs a name and a real cat', () => {
+  const s = G.newGame(); s.stage = 'choose'; s.coins = 2507
   assert.equal(CATS.length, 6)
   assert.equal(G.adopt(s, 'ginger', '   ', T), false)
   assert.equal(G.adopt(s, 'dragon', 'Bob', T), false)
@@ -132,8 +133,8 @@ test('vet: reminder, then due every 14 days, never stacking', () => {
 })
 
 test('extras and grooming', () => {
-  const s = withCat(2900)
-  for (const id of ['feather', 'perch', 'tree']) assert.ok(G.buy(s, id))
+  const s = withCat(31700)
+  for (const id of ['feather', 'perch', 'tree', 'garden']) assert.ok(G.buy(s, id))
   assert.ok(G.groom(s, T))
   assert.equal(G.groom(s, day(1)), false)
   assert.equal(s.coins, 0)
@@ -152,4 +153,63 @@ test('days use the local calendar and cross clock changes', () => {
   assert.equal(G.dayOf(new Date(2027, 0, 5, 23, 59)), '2027-01-05')
   assert.equal(G.daysBetween('2027-03-27', '2027-03-29'), 2)
   assert.equal(G.addDays('2027-02-27', 2), '2027-03-01')
+})
+
+test('how many things are still needed', () => {
+  const s = G.newGame(); s.coins = 2250
+  assert.equal(G.stillNeeded(s), 6)
+  G.buy(s, 'bed')
+  assert.equal(G.stillNeeded(s), 5)
+  for (const i of HOME_ITEMS) G.buy(s, i.id)
+  assert.deepEqual([G.stillNeeded(s), G.homeReady(s)], [0, true])
+})
+
+const approved = coins => Object.assign(G.newGame(), { stage: 'choose', coins })
+
+test('every cat has to be saved up for, and only the price is spent', () => {
+  assert.deepEqual(Object.fromEntries(CATS.map(c => [c.id, c.price])), { ginger: 3000, black: 2500, grey: 2500, calico: 4000, cream: 4000, tuxedo: 3000 })
+  for (const c of CATS) {
+    assert.equal(G.adopt(approved(c.price - 1), c.id, 'Moon', T), false)
+    const s = approved(c.price + 20)
+    assert.ok(G.setGoal(s, c.id) && G.adopt(s, c.id, 'Moon', T))
+    assert.deepEqual([s.coins, s.goal, s.stage, s.cat.look], [20, null, 'care', c.id])
+  }
+})
+
+test('the goal can change at any time without touching the coins', () => {
+  const s = approved(450)
+  assert.equal(G.goalNow(s), null)
+  for (const id of ['calico', 'black', null, 'grey']) { assert.ok(G.setGoal(s, id)); assert.equal(s.coins, 450) }
+  assert.deepEqual([G.goalNow(s).have, G.goalNow(s).price, G.goalNow(s).ready], [450, 2500, false])
+  assert.equal(G.setGoal(s, 'tree'), false)
+  assert.equal(s.goal.id, 'grey')
+  s.coins = 2600
+  assert.ok(G.goalNow(s).ready)
+})
+
+test('a price never goes up for the cat being saved for, but may go down', () => {
+  const s = approved(2000)
+  s.goal = { id: 'calico', price: 2000 } // chosen when it cost less
+  G.setGoal(s, 'calico')
+  assert.ok(G.goalNow(s).ready && G.adopt(s, 'calico', 'Moon', T))
+  assert.equal(s.coins, 0)
+  const t = approved(4000); t.goal = { id: 'calico', price: 9000 }
+  assert.ok(G.adopt(t, 'calico', 'Moon', T))
+})
+
+test('big things can be saved for once there is a cat, and the goal ends when bought', () => {
+  const s = withCat(8000)
+  assert.deepEqual([G.setGoal(s, 'feather'), G.setGoal(s, 'ginger'), G.setGoal(s, 'tree')], [false, false, true])
+  assert.ok(G.buy(s, 'perch'))
+  assert.equal(s.goal.id, 'tree')
+  s.coins = 8000
+  assert.ok(G.buy(s, 'tree'))
+  assert.deepEqual([s.goal, s.coins, G.setGoal(s, 'tree')], [null, 0, false])
+  assert.ok(G.setGoal(s, 'garden') && G.goalNow(s).price === 20000)
+})
+
+test('coins earned add up and spending does not reduce them', () => {
+  const s = G.newGame()
+  G.earn(s, 200); G.buy(s, 'food')
+  assert.deepEqual([s.earned, s.coins], [200, 0])
 })

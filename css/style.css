@@ -7,6 +7,7 @@ h1 { font-size: 28px; line-height: 1.15; } h2 { font-size: 21px; }
 svg { display: block; }
 #app { height: 100vh; height: 100dvh; }
 #say { position: fixed; left: 50%; top: 84px; transform: translate(-50%, -20px); opacity: 0; max-width: 88vw; background: var(--night); color: #fff; padding: 12px 20px; border-radius: 16px; transition: .2s; pointer-events: none; text-align: center; z-index: 5; }
+#say { display: flex; align-items: center; gap: 12px; width: max-content; } #say svg { width: 52px; height: 56px; flex: none; margin: -4px 0 -12px; }
 #say.show { opacity: 1; transform: translate(-50%, 0); }
 
 button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
@@ -43,6 +44,25 @@ button:focus-visible { outline: 4px solid #F2C14B; outline-offset: 2px; }
 .job.done { border-color: #BFE0D1; background: #E9F4EF; color: var(--good); } .job.short { border-color: var(--line); color: var(--soft); }
 .news { background: #FFF0C9; border-radius: 16px; padding: 12px 14px; display: flex; gap: 12px; align-items: center; justify-content: space-between; }
 
+.goal { background: #fff; border: 2px solid var(--line); border-radius: 18px; padding: 10px 12px; display: grid; gap: 8px; justify-items: center; }
+.goal b { font-size: 20px; }
+.steps { display: grid; grid-template-columns: 1fr 10px 1fr 10px 1fr 10px 1fr; align-items: center; width: 100%; } .steps i { height: 4px; border-radius: 2px; background: var(--line); }
+.step { display: grid; justify-items: center; gap: 4px; padding: 6px 4px; border-radius: 14px; border: 3px solid transparent; font-size: 15px; line-height: 1.15; color: var(--soft); }
+.step > svg, .step .waiting { height: 50px; } .step > svg { width: 56px; }
+.step.now { border-color: var(--go); background: #FFF4F7; color: var(--ink); } .step.past { color: var(--good); }
+.waiting { display: flex; justify-content: center; overflow: hidden; height: 84px; } .waiting svg { width: 86px; height: 180%; margin: 0 -9px; flex: none; }
+.step > .coin { width: 42px; height: 50px; } .step .waiting svg { width: 46px; margin: 0 -7px; filter: brightness(0) opacity(.55); }
+.saving-for { width: 100%; background: #fff; border: 3px solid #F2C14B; border-radius: 18px; padding: 8px 14px 8px 8px; display: grid; grid-template-columns: 84px 1fr; gap: 12px; align-items: center; text-align: left; }
+.saving-for > svg { width: 84px; height: 84px; } .saving-for > span { display: grid; gap: 6px; }
+.fill { display: block; height: 20px; border-radius: 99px; background: #E4E0F1; overflow: hidden; } .fill i { display: block; height: 100%; min-width: 8px; border-radius: 99px; background: #F2C14B; }
+.progress { width: min(100%, 380px); display: grid; gap: 6px; } .moment .saving-for { max-width: 460px; }
+.thing.saving { border-color: #F2C14B; } .thing-pic svg { width: 100%; height: min(36vh, 260px); }
+.soon { display: flex; align-items: center; gap: 14px; background: #fff; border: 3px dashed var(--line); border-radius: 20px; padding: 8px 18px; max-width: 860px; text-align: left; } .soon .waiting { width: 80px; flex: none; } .soon .waiting svg { filter: brightness(0) opacity(.45); height: 84px; }
+.cats .coin { height: 1.25em; margin: 0; } .cats button .price { justify-content: center; width: 100%; font-size: 20px; } .cats button.on { border-color: #F2C14B; background: #FFF9E8; }
+.award { width: min(56vw, 300px); animation: arrive .7s ease-out; } .party { position: relative; overflow: hidden; }
+.confetti { position: absolute; inset: 0; pointer-events: none; margin: 0 !important; } .confetti i { position: absolute; top: -20px; width: 12px; height: 18px; border-radius: 3px; background: #F2C14B; animation: fall 2.6s linear 2 both; } .confetti i:nth-child(3n) { background: #E27386; } .confetti i:nth-child(3n+1) { background: #4FB0C6; }
+.invite { width: 100%; max-width: 480px; align-self: center; min-height: 76px; font-size: 23px; } .ready-room { width: min(100%, 440px); border-radius: 20px; overflow: hidden; }
+
 /* Questions */
 .quiz { height: 100%; display: grid; grid-template-rows: auto 1fr auto; background: var(--paper); }
 .quiz .bar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--night); color: #fff; }
@@ -65,7 +85,7 @@ button:focus-visible { outline: 4px solid #F2C14B; outline-offset: 2px; }
 .moment p { max-width: 34em; font-size: 20px; }
 .moment .who { width: min(30vw, 190px); } .moment .hero { width: min(50vw, 260px); }
 .big { font-size: 46px; display: flex; gap: 10px; align-items: center; }
-.side > div:last-child { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.side > div:last-child, .party > div:nth-child(2) { display: flex; flex-direction: column; align-items: center; gap: 16px; }
 .row { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; }
 .says { background: #fff; border-radius: 20px; padding: 16px 20px; text-align: left; list-style: none; display: grid; gap: 6px; max-width: 36em; }
 .sums { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; } .sums span { background: #fff; border: 2px solid var(--line); border-radius: 12px; padding: 8px 14px; font-size: 22px; }
@@ -95,7 +115,8 @@ summary { cursor: pointer; padding: 10px 0; } table { border-collapse: collapse;
   .quiz { grid-template: auto 1fr / 1fr minmax(340px, 46%); } .quiz .bar { grid-column: 1 / -1; }
   .pad, .answer { align-self: center; } .key { min-height: clamp(54px, 16vh, 100px); }
   .moment.side { flex-direction: row; justify-content: center; gap: 28px; } .moment.side > * { margin: auto 0; }
-  #say { left: 28%; max-width: 50vw; }
+  #say { left: 28%; max-width: 50vw; } .goal { padding: 6px 10px; gap: 4px; } .step > svg, .step .waiting { height: 42px; }
+  .ready-room { width: 46%; flex: none; }
   .cats svg { height: min(22vh, 170px); }
   .moment { gap: 12px; }
 }
@@ -105,6 +126,7 @@ summary { cursor: pointer; padding: 10px 0; } table { border-collapse: collapse;
 @keyframes blink { 0%, 95%, 100% { transform: scaleY(1); } 97.5% { transform: scaleY(.08); } }
 @keyframes sway { 50% { transform: rotate(7deg); } }
 @keyframes float { 0% { transform: translateY(10px); opacity: 0; } 40% { opacity: 1; } 100% { transform: translateY(-46px); opacity: 0; } }
+@keyframes fall { to { transform: translateY(110vh) rotate(500deg); } }
 @keyframes hop { 40% { translate: 0 -16px; } }
 .arrive { animation: arrive .6s ease-out; }
 .blink { animation: blink 5s infinite; transform-box: fill-box; transform-origin: center; }

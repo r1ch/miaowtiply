@@ -12,7 +12,8 @@ test('players are listed latest first, by the end of their ID only', () => {
   const scan = { Items: [row(a, '2027-01-02T10:00:00.000Z', game), row(b, '2027-01-03T10:00:00.000Z', newGame())] }
   const [first, second] = summarise(scan)
   assert.equal(first.player, b.slice(-5))
-  assert.deepEqual(Object.values(second), [a.slice(-5), '2027-01-01', '2027-01-02 10:00', 2, 'Has a cat', 35, 46, 0])
+  assert.deepEqual(Object.values(second), [a.slice(-5), '2027-01-01', '2027-01-02 10:00', 2, 'Has a cat', 35, '-', '-', 46, 0])
+  assert.deepEqual([first.earned, first.rounds], [0, 0])
   assert.ok(!table([first, second]).includes(a) && !table([first, second]).includes('Moon'))
   assert.equal(summarise(scan, true)[1].player, a)
   assert.equal(table(summarise({ Items: [] })), 'No saved games yet.')
