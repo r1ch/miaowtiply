@@ -1,5 +1,8 @@
 // Every price, threshold and piece of pacing lives here.
 
+// Online saving. Empty means off: games stay on the device, and the controls for other devices are hidden.
+export const ONLINE = { api: '' }
+
 export const ROUND = {
   questions: 15,
   learning: 10,      // still being learned; the rest are already known

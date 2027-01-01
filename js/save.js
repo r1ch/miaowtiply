@@ -1,31 +1,104 @@
-// Saving, behind one small interface: { load(), save(state) }, both async.
-// To move to a server, write another function that returns the same two and use it in app.js.
+// Saving on this device. Each player has a random ID, and their game is kept under it.
+//
+// The rule: never change the shape of a saved game without raising SCHEMA, adding a step to
+// `migrations` and adding a fixture in test/fixtures. See CLAUDE.md.
 import { newGame } from './game.js'
 
-const KEY = 'miaowtiply'
+export const SCHEMA = 2
 
-const usable = s => s?.version === 1 && Number.isFinite(s.coins) && Array.isArray(s.items) &&
-  ['home', 'choose', 'care'].includes(s.stage) && typeof s.facts === 'object' && Array.isArray(s.settings?.tables) &&
-  (s.stage !== 'care' || !!s.cat)
-
-// Fills in whatever an older save did not record. Nothing is guessed: counts start at zero from here.
-export function upToDate(state) {
-  const facts = Object.fromEntries(Object.entries(state.facts).map(([id, f]) => [id, { scored: 0, right: 0, times: [], ...f }]))
-  return { ...newGame(), ...state, facts }
+// Each step takes a save from that schema to the next one, and keeps any field it does not know.
+const migrations = {
+  // Counts and times were added. Nothing is guessed: they start from zero.
+  1: s => ({
+    daily: {}, ...s, version: 2,
+    facts: Object.fromEntries(Object.entries(s.facts).map(([id, f]) => [id, { scored: 0, right: 0, times: [], ...f }]))
+  })
 }
 
-export function deviceStore(storage = globalThis.localStorage) {
-  return {
-    async load() {
-      const text = storage.getItem(KEY)
-      if (!text) return newGame()
-      try {
-        const state = JSON.parse(text)
-        if (usable(state)) return upToDate(state)
-      } catch { /* fall through */ }
-      storage.setItem(KEY + '-unreadable', text) // never throw progress away
-      return newGame()
-    },
-    async save(state) { storage.setItem(KEY, JSON.stringify(state)) }
+export class SaveProblem extends Error {
+  constructor(kind, cause) { super(`Saved game is ${kind}`, { cause }); this.kind = kind } // 'newer' or 'unreadable'
+}
+
+const usable = s => Number.isFinite(s.coins) && Array.isArray(s.items) && ['home', 'choose', 'care'].includes(s.stage) &&
+  !!s.facts && typeof s.facts === 'object' && Array.isArray(s.settings?.tables) && (s.stage !== 'care' || !!s.cat)
+
+export function upgrade(saved, steps = migrations) {
+  if (!Number.isInteger(saved?.version)) throw new SaveProblem('unreadable')
+  if (saved.version > SCHEMA) throw new SaveProblem('newer')
+  try {
+    let state = structuredClone(saved)
+    while (state.version < SCHEMA) state = steps[state.version](state)
+    if (!usable(state)) throw new Error('Missing parts')
+    return state
+  } catch (e) { throw new SaveProblem('unreadable', e) }
+}
+
+export const isBlank = s => s.stage === 'home' && !s.coins && !s.items.length && !Object.keys(s.facts).length
+
+const ID = /[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i
+export const findId = text => ID.exec(String(text ?? ''))?.[0].toLowerCase() ?? null
+
+export function newId(source = globalThis.crypto) {
+  const b = source.getRandomValues(new Uint8Array(16))
+  b[6] = b[6] & 0x0f | 0x40
+  b[8] = b[8] & 0x3f | 0x80
+  const hex = [...b].map(x => x.toString(16).padStart(2, '0')).join('')
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
+}
+
+const PLAYER = 'miaowtiply-player', FIRST_KEY = 'miaowtiply' // where games lived before players had IDs
+const gameKey = id => `miaowtiply-game:${id}`, syncKey = id => `miaowtiply-sync:${id}`
+const backupKey = id => `miaowtiply-backup:${id}`, asideKey = id => `miaowtiply-aside:${id}`
+
+export function deviceStore(storage = globalThis.localStorage, { makeId = newId, steps } = {}) {
+  let id = storage.getItem(PLAYER)
+  if (!id) {
+    id = makeId()
+    const first = storage.getItem(FIRST_KEY) // copied, and left where it was
+    if (first) storage.setItem(gameKey(id), first)
+    storage.setItem(PLAYER, id)
   }
+  const device = {
+    get id() { return id },
+
+    // Throws a SaveProblem, with the saved game untouched, if it cannot be opened
+    load() {
+      const text = storage.getItem(gameKey(id))
+      if (!text) return newGame()
+      let saved
+      try { saved = JSON.parse(text) } catch (e) { throw new SaveProblem('unreadable', e) }
+      const state = upgrade(saved, steps)
+      if (saved.version !== SCHEMA) {
+        storage.setItem(backupKey(id), text)
+        try { storage.setItem(gameKey(id), JSON.stringify(state)) } catch (e) { storage.setItem(gameKey(id), text); throw e }
+      }
+      return state
+    },
+
+    save(state) {
+      state.saved = Date.now()
+      storage.setItem(gameKey(id), JSON.stringify(state))
+      device.setSync({ dirty: true })
+    },
+
+    // Keeps a copy of whatever is saved now, before something replaces it
+    setAside() {
+      const text = storage.getItem(gameKey(id))
+      if (text) storage.setItem(asideKey(id), text)
+    },
+
+    // Take a game from the server: an update to this player, or a different player
+    take(playerId, state, revision) {
+      if (playerId === id) device.setAside()
+      storage.setItem(gameKey(playerId), JSON.stringify(state))
+      storage.setItem(syncKey(playerId), JSON.stringify({ revision, dirty: false, sent: [] }))
+      storage.setItem(PLAYER, playerId)
+      id = playerId
+    },
+
+    // revision: the server's copy this game follows. dirty: changes not sent yet. sent: saves whose reply has not come.
+    get sync() { return { revision: 0, dirty: true, sent: [], ...JSON.parse(storage.getItem(syncKey(id)) ?? '{}') } },
+    setSync(change) { storage.setItem(syncKey(id), JSON.stringify({ ...device.sync, ...change })) }
+  }
+  return device
 }

@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import { createRound } from '../js/round.js'
 import { question } from '../js/facts.js'
 import * as G from '../js/game.js'
-import { deviceStore } from '../js/save.js'
 import { HOME_ITEMS, CATS } from '../js/config.js'
 
 const T = '2027-01-01', day = n => G.addDays(T, n)
@@ -153,16 +152,4 @@ test('days use the local calendar and cross clock changes', () => {
   assert.equal(G.dayOf(new Date(2027, 0, 5, 23, 59)), '2027-01-05')
   assert.equal(G.daysBetween('2027-03-27', '2027-03-29'), 2)
   assert.equal(G.addDays('2027-02-27', 2), '2027-03-01')
-})
-
-test('saving round trips, and unreadable saves are kept aside', async () => {
-  const m = new Map(), storage = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }
-  const store = deviceStore(storage)
-  assert.equal((await store.load()).stage, 'home')
-  const s = withCat(42)
-  await store.save(s)
-  assert.deepEqual(await store.load(), s)
-  m.set('miaowtiply', '{broken')
-  assert.equal((await store.load()).coins, 0)
-  assert.equal(m.get('miaowtiply-unreadable'), '{broken')
 })

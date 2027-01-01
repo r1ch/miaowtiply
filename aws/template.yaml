@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: Miaowtiply - saved games (DRAFT, not deployed)
+Description: Miaowtiply - saved games
 
 Parameters:
   SiteOrigin:
@@ -11,10 +11,11 @@ Resources:
   Table:
     Type: AWS::DynamoDB::Table
     # Progress lives here: never delete it with the stack
-    DeletionPolicy: Retain
+    DeletionPolicy: RetainExceptOnCreate
     UpdateReplacePolicy: Retain
     Properties:
       BillingMode: PAY_PER_REQUEST
+      DeletionProtectionEnabled: true
       PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
       AttributeDefinitions:
         - { AttributeName: pk, AttributeType: S }
@@ -28,8 +29,8 @@ Resources:
     Properties:
       CorsConfiguration:
         AllowOrigins: [!Ref SiteOrigin]
-        AllowMethods: [GET, POST, PUT]
-        AllowHeaders: [content-type]
+        AllowMethods: [GET, PUT]
+        AllowHeaders: [content-type, x-player]
         MaxAge: 86400
       DefaultRouteSettings: { ThrottlingRateLimit: 5, ThrottlingBurstLimit: 10 }
 
@@ -48,10 +49,11 @@ Resources:
       Policies:
         - DynamoDBCrudPolicy: { TableName: !Ref Table }
       Events:
-        Create: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: /saves } }
-        Read: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET, Path: '/saves/{id}' } }
-        Write: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: PUT, Path: '/saves/{id}' } }
+        Read: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET, Path: /game } }
+        Write: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: PUT, Path: /game } }
 
 Outputs:
   ApiUrl:
     Value: !Sub https://${Api}.execute-api.${AWS::Region}.amazonaws.com
+  TableName:
+    Value: !Ref Table

@@ -1,48 +1,42 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { routes, handler } from '../api/routes.mjs'
+import { memory } from './memory.mjs'
+import { newGame } from '../../js/game.js'
+import { newId } from '../../js/save.js'
 
-// The DynamoDB code in store.mjs is not covered here: this is an in-memory stand-in
-const memory = () => {
-  const rows = new Map()
-  return {
-    read: async id => rows.get(id) ?? null,
-    write: async (id, state, follows) => {
-      if ((rows.get(id)?.revision ?? 0) !== follows) return false
-      rows.set(id, { state, revision: follows + 1 })
-      return true
-    }
-  }
-}
 const setup = () => {
   const run = handler(routes(memory()))
-  return async (routeKey, { id, body } = {}) => {
-    const r = await run({ routeKey, pathParameters: id ? { id } : undefined, body: body && JSON.stringify(body) })
+  return async (method, player, body) => {
+    const r = await run({ routeKey: method + ' /game', headers: { 'x-player': player }, body: body && JSON.stringify(body) })
     return { status: r.statusCode, ...JSON.parse(r.body) }
   }
 }
-const state = { version: 1, coins: 10 }
+const game = change => ({ ...newGame(), ...change })
 
-test('create, read, save', async () => {
-  const call = setup()
-  const { id, revision } = await call('POST /saves', { body: { state } })
-  assert.ok(id.length >= 24 && revision === 1)
-  assert.equal((await call('PUT /saves/{id}', { id, body: { revision, state: { ...state, coins: 20 } } })).revision, 2)
-  assert.equal((await call('GET /saves/{id}', { id })).state.coins, 20)
+test('save, load and save again', async () => {
+  const call = setup(), id = newId()
+  assert.equal((await call('GET', id)).status, 404)
+  assert.equal((await call('PUT', id, { revision: 0, state: game({ coins: 10 }) })).revision, 1)
+  assert.equal((await call('PUT', id, { revision: 1, state: game({ coins: 20, later: 'kept' }) })).revision, 2)
+  const { revision, state } = await call('GET', id)
+  assert.deepEqual([revision, state.coins, state.later], [2, 20, 'kept'])
+  assert.equal((await call('GET', newId())).status, 404)
 })
 
-test('an old revision cannot overwrite newer progress', async () => {
-  const call = setup()
-  const { id } = await call('POST /saves', { body: { state } })
-  await call('PUT /saves/{id}', { id, body: { revision: 1, state } })
-  assert.equal((await call('PUT /saves/{id}', { id, body: { revision: 1, state } })).status, 409)
+test('an older device cannot overwrite newer progress', async () => {
+  const call = setup(), id = newId()
+  await call('PUT', id, { revision: 0, state: game({ coins: 10 }) })
+  await call('PUT', id, { revision: 1, state: game({ coins: 20 }) })
+  for (const revision of [0, 1, 5]) assert.equal((await call('PUT', id, { revision, state: game({ coins: 1 }) })).status, 409)
+  assert.equal((await call('GET', id)).state.coins, 20)
 })
 
 test('bad requests are refused', async () => {
-  const call = setup()
-  assert.equal((await call('POST /saves', { body: { state: 'hi' } })).status, 400)
-  assert.equal((await call('POST /saves', { body: { state: { version: 1, x: 'a'.repeat(100_001) } } })).status, 413)
-  assert.equal((await call('GET /saves/{id}', { id: 'nope' })).status, 404)
-  assert.equal((await call('PUT /saves/{id}', { id: 'nope', body: { revision: 1, state } })).status, 409)
-  assert.equal((await call('GET /everything')).status, 404)
+  const call = setup(), id = newId(), put = (state, player = id) => call('PUT', player, { revision: 0, state })
+  for (const bad of ['', 'nope', id.toUpperCase(), id + '0', id.slice(0, 14) + '1' + id.slice(15)]) assert.equal((await put(game(), bad)).status, 400)
+  for (const bad of ['hi', null, [], {}, game({ coins: 'lots' }), game({ coins: -1 }), game({ facts: { hello: 1 } }), game({ cat: { name: 'x'.repeat(41) } })]) assert.equal((await put(bad)).status, 400)
+  assert.equal((await put(game({ extra: 'x'.repeat(150_001) }))).status, 413)
+  assert.equal((await call('PUT', id, { state: game() })).status, 400)
+  assert.equal((await call('DELETE', id)).status, 404)
 })

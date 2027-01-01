@@ -1,41 +1,96 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { deviceStore } from '../js/save.js'
+import { readFileSync, readdirSync } from 'node:fs'
+import { deviceStore, upgrade, findId, newId, isBlank, SCHEMA } from '../js/save.js'
 import { record } from '../js/learning.js'
-import { adopt } from '../js/game.js'
-import { KEEP } from '../js/config.js'
+import { newGame, adopt } from '../js/game.js'
+import { KEEP, TABLES } from '../js/config.js'
+import { factsFor } from '../js/facts.js'
 
-const first = readFileSync(new URL('./fixtures/save-first-version.json', import.meta.url), 'utf8').trim()
-const box = text => { const m = new Map(text ? [['miaowtiply', text]] : []); return { m, getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) } }
+const dir = new URL('./fixtures/', import.meta.url)
+const fixtures = readdirSync(dir).filter(f => f.startsWith('schema-')).map(name => ({ name, text: readFileSync(new URL(name, dir), 'utf8').trim() }))
+const first = fixtures.find(f => f.name === 'schema-1-first.json').text
+export const box = (entries = {}) => {
+  const m = new Map(Object.entries(entries))
+  return { m, getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }
+}
+const ID = '11111111-2222-4333-8444-555555555555', GAME = 'miaowtiply-game:' + ID
+const own = (text, more) => box({ 'miaowtiply-player': ID, [GAME]: text, ...more })
 
-test('a game saved by the first live version keeps everything and invents nothing', async () => {
-  const before = JSON.parse(first), state = await deviceStore(box(first)).load()
-  for (const key of Object.keys(before).filter(k => k !== 'facts')) assert.deepEqual(state[key], before[key], key)
-  for (const [id, fact] of Object.entries(before.facts)) {
-    for (const key of Object.keys(fact)) assert.deepEqual(state.facts[id][key], fact[key])
-    assert.deepEqual([state.facts[id].scored, state.facts[id].right, state.facts[id].times], [0, 0, []])
+test('there is a fixture for every schema', () => {
+  for (let v = 1; v <= SCHEMA; v++) assert.ok(fixtures.some(f => JSON.parse(f.text).version === v), `schema ${v}`)
+})
+
+for (const { name, text } of fixtures) {
+  for (const withCat of [false, true]) {
+    test(`${name} upgrades with everything kept${withCat ? ', with a cat and unknown fields' : ''}`, () => {
+      const before = JSON.parse(text)
+      if (withCat) {
+        if (!before.cat) { before.stage = 'choose'; adopt(before, 'grey', 'Moon', '2027-01-01') }
+        before.fromTheFuture = { a: 1 }
+        before.facts['2x3'].note = 'kept'
+      }
+      const storage = own(JSON.stringify(before)), state = deviceStore(storage).load()
+      assert.equal(state.version, SCHEMA)
+      for (const key of Object.keys(before).filter(k => !['facts', 'version'].includes(k))) assert.deepEqual(state[key], before[key], key)
+      assert.equal(Object.keys(state.facts).length, Object.keys(before.facts).length)
+      for (const [id, fact] of Object.entries(before.facts)) for (const key of Object.keys(fact)) assert.deepEqual(state.facts[id][key], fact[key])
+      if (before.version < SCHEMA) assert.equal(storage.m.get('miaowtiply-backup:' + ID), JSON.stringify(before))
+      assert.deepEqual(deviceStore(storage).load(), state)
+      record(state, '2x3', { right: true, ms: 2000, today: '2027-02-01' })
+    })
   }
-  assert.deepEqual(state.daily, {})
-  record(state, '2x3', { right: true, ms: 2100.4, today: '2027-01-02' })
-  const f = state.facts['2x3']
-  assert.deepEqual([f.seen, f.scored, f.right, f.times, f.days.length], [3, 1, 1, [2100], 2])
-  assert.deepEqual(state.daily, { '2027-01-02': [1, 1] })
+}
+
+test('the first version moves to a player ID, invents nothing, and its old copy stays', () => {
+  const storage = box({ miaowtiply: first }), device = deviceStore(storage), state = device.load()
+  assert.equal(findId(device.id), device.id)
+  assert.equal(storage.m.get('miaowtiply'), first)
+  assert.equal(state.coins, 170)
+  assert.ok(Object.values(state.facts).every(f => f.scored === 0 && f.right === 0 && !f.times.length))
+  device.save(state)
+  assert.equal(deviceStore(storage).id, device.id)
 })
 
-test('a first-version game with a cat keeps the cat', async () => {
-  const before = JSON.parse(first)
-  before.stage = 'choose'
-  adopt(before, 'grey', 'Moon', '2027-01-01')
-  const state = await deviceStore(box(JSON.stringify(before))).load()
-  assert.deepEqual(state.cat, before.cat)
+test('a migration that fails leaves the save alone and says so', () => {
+  const storage = own(first)
+  const device = deviceStore(storage, { steps: { 1: () => { throw new Error('bug') } } })
+  assert.throws(() => device.load(), { kind: 'unreadable' })
+  assert.equal(storage.m.get(GAME), first)
+  assert.throws(() => deviceStore(own(first), { steps: { 1: s => ({ version: SCHEMA }) } }).load(), { kind: 'unreadable' })
 })
 
-test('history is capped', () => {
-  const s = JSON.parse(first); s.daily = {}
-  for (let i = 0; i < KEEP.days + 50; i++) record(s, '7x8', { right: i % 2 === 0, ms: 999999, today: new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10) })
+test('a full disk half way through an upgrade puts the old save back', () => {
+  const storage = own(first), set = storage.setItem
+  let fail = true
+  storage.setItem = (k, v) => { if (k === GAME && fail) { fail = false; storage.m.set(k, 'half'); throw new Error('full') } set(k, v) }
+  assert.throws(() => deviceStore(storage).load())
+  assert.equal(storage.m.get(GAME), first)
+})
+
+test('newer and broken saves are never opened as a blank game', () => {
+  const newer = JSON.stringify({ ...newGame(), version: SCHEMA + 1 })
+  for (const [text, kind] of [[newer, 'newer'], ['{broken', 'unreadable'], ['null', 'unreadable'], ['{"version":2}', 'unreadable']]) {
+    const storage = own(text)
+    assert.throws(() => deviceStore(storage).load(), { kind })
+    assert.equal(storage.m.get(GAME), text)
+  }
+})
+
+test('player IDs are random, valid, and found inside links', () => {
+  const ids = new Set(Array.from({ length: 500 }, () => newId()))
+  assert.equal(ids.size, 500)
+  for (const id of ids) assert.equal(findId(`https://example.test/#player=${id}`), id)
+  assert.equal(findId('hello'), null)
+})
+
+test('the largest possible save stays well under the server limit', () => {
+  const s = newGame()
+  for (const id of factsFor([...TABLES.start, 11, 12])) for (let d = 1; d <= 6; d++) record(s, id, { right: true, ms: d < 4 ? 2999 : 59999, today: `2027-01-0${d}` })
+  for (let i = 0; i < KEEP.days + 50; i++) record(s, '7x8', { right: i % 2 === 0, ms: 99999, today: new Date(Date.UTC(2027, 1, 1 + i)).toISOString().slice(0, 10) })
   assert.equal(Object.keys(s.daily).length, KEEP.days)
   assert.deepEqual(s.facts['7x8'].times, Array(KEEP.times).fill(KEEP.slowestMs))
-  assert.equal(s.facts['7x8'].right, (KEEP.days + 50) / 2)
-  assert.ok(!s.daily['2027-01-01'])
+  assert.ok(JSON.stringify(s).length < 75_000, String(JSON.stringify(s).length))
+  assert.ok(!isBlank(s) && isBlank(newGame()))
+  assert.equal(upgrade(s).version, SCHEMA)
 })

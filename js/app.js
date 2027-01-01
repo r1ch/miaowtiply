@@ -1,21 +1,31 @@
 // The screens. Rules live in game.js, round.js and learning.js.
-import { HOME_ITEMS, EXTRAS, CARE, CATS, NAME_IDEAS, NAME_LENGTH, VISIT, TABLES } from './config.js'
+import { HOME_ITEMS, EXTRAS, CARE, CATS, NAME_IDEAS, NAME_LENGTH, VISIT, TABLES, LEARNED, ONLINE } from './config.js'
 import * as G from './game.js'
 import { createRound } from './round.js'
 import { record, pickRound, pickVisit, isLearned } from './learning.js'
-import { parse, factsFor } from './facts.js'
+import { parse } from './facts.js'
 import { room, catPortrait, itemIcon, visitor, coin, paw } from './art.js'
-import { deviceStore } from './save.js'
+import { deviceStore, findId, isBlank } from './save.js'
+import { createSync } from './sync.js'
+import { createUpdater } from './update.js'
+import { square, VIEWS, learnedOverTime, median } from './progress.js'
+import { qrSvg } from './qr.js'
 
-const store = deviceStore()
+const VERSION = new URL(import.meta.url).searchParams.get('v') ?? 'unstamped'
+const device = deviceStore()
 const app = document.getElementById('app'), sayBox = document.getElementById('say')
-let state = await store.load()
+let state = G.newGame()
+let broken = null        // 'newer' or 'unreadable': while set, nothing is ever saved
 let quiz = null          // the round, race or visit being played
 let picked = null        // { look, name } while choosing a cat
 let show = place         // the screen on display
 
 const today = () => G.dayOf(new Date())
-const save = () => store.save(state).catch(() => say('This tablet could not save. Ask a grown-up to check its storage.'))
+function save() {
+  if (broken) return
+  try { device.save(state) } catch { return say('This tablet could not save. Ask a grown-up to check its storage.') }
+  sync.soon()
+}
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 const num = n => n.toLocaleString('en-GB')
 const price = n => n ? `<span class="price">${coin}${num(n)}</span>` : 'Free'
@@ -30,6 +40,79 @@ function say(text) {
   clearTimeout(sayTimer)
   sayTimer = setTimeout(() => sayBox.classList.remove('show'), 3200)
 }
+
+// ---- Opening, updating and online saving ----
+
+function openGame() {
+  broken = null
+  try { state = device.load() } catch (e) { broken = e.kind ?? 'unreadable'; console.error(e) }
+}
+
+// Shown instead of a blank game, so nobody thinks their cat has gone
+function stuck() {
+  app.innerHTML = `<div class="moment"><h1>${broken === 'newer' ? 'Getting the latest version' : 'Your game needs a grown-up'}</h1>
+    <p>${broken === 'newer' ? 'This game was last played on a newer version. It will open as soon as this one is up to date. Nothing is lost.'
+      : 'The saved game on this tablet could not be opened. It has not been changed or deleted.'}</p>
+    <button class="btn go" data-act="retry">Try again</button>
+    ${broken === 'newer' ? '' : '<button class="btn plain hold" data-hold="fresh">Hold to start a new game (keeps a copy of the old one)</button>'}</div>`
+}
+
+const sync = createSync({
+  api: ONLINE.api, device, getState: () => state, problem: () => broken,
+  onFresh: newer => { state = newer; broken = null; if (!quiz) acts.home() },
+  onClash: () => { if (show === place) go(compare) },
+  onNewer: () => updater.check()
+})
+
+const updater = createUpdater({
+  current: VERSION, page: location.pathname + location.search, memory: sessionStorage,
+  isSafe: () => show === place || show === stuck,
+  beforeReload: save, reload: () => location.reload()
+})
+const awake = () => !document.hidden && navigator.onLine
+setInterval(() => { if (awake()) updater.check() }, 60000)
+
+let other = null // { id, state, revision } of a different game someone asked to open here
+async function openPlayer(id) {
+  if (!sync.on) return say('Playing on another device is not switched on yet.')
+  if (!id) return say('That does not look like a player ID.')
+  if (id === device.id) return say('That game is already on this device.')
+  say('Looking for that game...')
+  const found = await sync.look(id)
+  if (found.found === 'no') return say('There is no saved game with that ID.')
+  if (found.found !== 'yes') return say('Could not reach the saved games. Nothing has changed here. Try again in a bit.')
+  if (quiz) return
+  other = { id, ...found }
+  isBlank(state) && !broken ? useOther() : go(compare)
+}
+async function useOther() {
+  await sync.now() // send this game first; it also stays on this device under its own ID
+  device.take(other.id, other.state, other.revision)
+  other = null
+  openGame(); acts.home()
+}
+
+// Two different games: never choose for them
+function compare() {
+  const theirs = other ?? sync.clash
+  if (!theirs) return go(place)
+  const card = (title, s, act, label) => `<div class="game"><h2>${title}</h2>${s.cat ? catPortrait(s.cat.look) : ''}
+    <p>${s.cat ? esc(s.cat.name) : 'No cat yet'}<br>${num(s.coins)} coins<br>${Object.values(s.facts).filter(isLearned).length} questions learned${s.saved ? `<br>Played ${new Date(s.saved).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}</p>
+    <button class="btn" data-act="${act}">${label}</button></div>`
+  app.innerHTML = `<div class="moment"><h1>Which game do you want to keep here?</h1>
+    <p>${other ? 'This device already has a different game.' : 'This game was also played on another device. Only one can carry on.'}</p>
+    <div class="games">${card('On this device', state, 'keep-mine', 'Keep this one')}${card(other ? 'The other game' : 'On the other device', theirs.state, 'use-theirs', 'Use this one')}</div></div>`
+}
+
+// A link from another device: .../#player=ID. Taken out of the address bar straight away.
+function readLink() {
+  if (!location.hash.startsWith('#player=')) return
+  const id = findId(location.hash)
+  history.replaceState(null, '', location.pathname + location.search)
+  openPlayer(id)
+}
+addEventListener('hashchange', readLink)
+addEventListener('online', () => { updater.check(); if (!quiz) sync.pull() })
 
 // ---- Home, before and after the cat ----
 
@@ -234,29 +317,94 @@ function gate() {
   app.innerHTML = `<div class="moment"><h1>For grown-ups</h1><p>Hold the button for two seconds to open the settings.</p>
     <button class="btn hold" data-hold="grownups">Hold to open</button><button class="btn plain" data-act="home">Back</button></div>`
 }
+let map = { op: 'x', view: 'known', at: null } // what the progress map is showing
+
+const chip = (act, id, on, label = id) => `<button class="chip ${on ? 'on' : ''}" aria-pressed="${on}" data-act="${act}" data-id="${id}">${label}</button>`
+const date = day => new Date(day + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+const sec = ms => (ms / 1000).toFixed(1)
+
+function progressMap() {
+  const view = VIEWS[map.view], n = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+  const cell = (a, b) => {
+    const s = square(state, map.op, a, b), here = map.at === `${a},${b}`
+    return `<button class="sq s${view.shade(s)} ${here ? 'here' : ''}" data-act="square" data-id="${a},${b}" aria-label="${s.text}">${view.label(s)}</button>`
+  }
+  return `<div class="row">${chip('map-op', 'x', map.op === 'x', 'Multiply')}${chip('map-op', '/', map.op === '/', 'Divide')}</div>
+    <div class="row">${Object.entries(VIEWS).map(([id, v]) => chip('map-view', id, map.view === id, v.name)).join('')}</div>
+    <div class="map"><span class="corner">${map.op === 'x' ? '×' : '÷'}</span>${n.map(b => `<span>${b}</span>`).join('')}${n.map(a => `<span>${a}</span>${n.map(b => cell(a, b)).join('')}`).join('')}</div>
+    <p>${map.op === 'x' ? 'Each square is row times column. 7 × 8 and 8 × 7 are kept as one question.' : 'The row is what you divide by. The column is the answer.'} ${view.note}</p>
+    <div class="key-row">${view.key.map(([label, name], i) => `<span><i class="sq s${i}">${label}</i>${name}</span>`).join('')}</div>
+    ${squareDetails()}`
+}
+function squareDetails() {
+  if (!map.at) return '<p class="detail">Tap a square to see more about it.</p>'
+  const s = square(state, map.op, ...map.at.split(',').map(Number))
+  if (!s.seen) return `<div class="detail"><b>${s.text}</b><p>Not tried yet.</p></div>`
+  const uncounted = s.seen - s.scored
+  return `<div class="detail"><b>${s.text}</b><p>${VIEWS.known.key[VIEWS.known.shade(s)][1]}. Right and quick on ${s.days} of ${LEARNED.days} days.<br>
+    Asked ${s.seen} ${s.seen === 1 ? 'time' : 'times'}, last on ${date(s.on)}.<br>
+    ${s.scored ? `Right first time ${s.right} of ${s.scored}.` : 'Right answers were not counted yet.'}${uncounted && s.scored ? ` The first ${uncounted} came before right answers were counted.` : ''}<br>
+    ${s.times.length ? `Latest right answers: ${s.times.map(sec).join(', ')} seconds. Usual time ${sec(median(s.times))}.` : 'No answer times yet.'}</p></div>`
+}
+
+function overTime() {
+  const points = learnedOverTime(state), now = today()
+  const total = points.at(-1)?.[1] ?? 0
+  const days = Object.keys(state.daily).sort().reverse()
+  const learnedBy = day => points.findLast(([d]) => d <= day)?.[1] ?? 0
+  let chart = `<p>Nothing learned yet. It takes at least ${LEARNED.days} days of practice.</p>`
+  if (total) {
+    const from = G.addDays(points[0][0], -1), span = Math.max(1, G.daysBetween(from, now)), top = Math.max(5, Math.ceil(total / 5) * 5)
+    const x = d => 44 + 500 * Math.min(1, G.daysBetween(from, d) / span), y = v => 150 - 130 * v / top
+    const line = `M${x(from)} ${y(0)}` + points.map(([d, v]) => `H${x(d)}V${y(v)}`).join('') + `H${x(now)}`
+    chart = `<svg class="chart" viewBox="0 0 600 180" role="img" aria-label="${total} questions learned by ${date(now)}">
+      <path d="M44 ${y(0)}H544M44 ${y(top)}H544" stroke="#DAD5EA"/><text x="36" y="${y(0) + 5}" text-anchor="end">0</text><text x="36" y="${y(top) + 5}" text-anchor="end">${top}</text>
+      <path d="${line}" fill="none" stroke="#1F4484" stroke-width="3" stroke-linejoin="round"/><circle cx="${x(now)}" cy="${y(total)}" r="6" fill="#1F4484" stroke="#F3F1FA" stroke-width="2"/>
+      <text x="556" y="${y(total) + 6}" class="total">${total}</text><text x="44" y="172">${date(from)}</text><text x="544" y="172" text-anchor="end">Today</text></svg>`
+  }
+  return `<h2>Questions learned</h2>${chart}${days.length ? `<details><summary>Day by day</summary><table><tr><th>Day</th><th>Asked</th><th>Right first time</th><th>Learned so far</th></tr>${
+    days.slice(0, 30).map(d => `<tr><td>${date(d)}</td><td>${state.daily[d][0]}</td><td>${state.daily[d][1]}</td><td>${learnedBy(d)}</td></tr>`).join('')}</table></details>` : ''}`
+}
+
+const link = () => `${location.origin}${location.pathname}#player=${device.id}`
+const otherDevice = () => !sync.on ? '' : `<h2>Play on another device</h2>
+  <p>Scan this with the other device's camera, or open the link there. Keep it private: anyone with this ID can open and change the game.</p>
+  <div class="row">${qrSvg(link())}<div class="ids"><code>${device.id}</code><button class="btn" data-act="copy-link">Copy link</button><button class="btn plain" data-act="copy-id">Copy ID</button></div></div>
+  <p>Or bring a game to this device:</p><div class="row"><input id="other-id" aria-label="Player ID or link" placeholder="Paste a player ID or link" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn" data-act="open-id">Open it</button></div>`
+
 function grownups() {
   const { settings } = state
-  const all = [...TABLES.start, ...TABLES.later]
-  const learnt = t => {
-    const ids = factsFor([t]).filter(id => { const f = parse(id); return !f.division || f.a === t })
-    return `${ids.filter(id => isLearned(state.facts[id])).length} / ${ids.length}`
-  }
-  const chip = (act, id, on, label = id) => `<button class="chip ${on ? 'on' : ''}" aria-pressed="${on}" data-act="${act}" data-id="${id}">${label}</button>`
   app.innerHTML = `<div class="moment"><div class="grown"><h1>Settings</h1>
+    <p>This device's player ID ends in <b>${device.id.slice(-5)}</b>. Game version <b>${VERSION}</b>.</p>
+    <h2>Progress</h2>${progressMap()}${overTime()}
     <h2>Tables to practise</h2><div class="row">${TABLES.start.map(t => chip('table', t, settings.tables.includes(t))).join('')}</div>
     <h2>11s and 12s</h2><div class="row">${[['auto', 'When ready'], ['on', 'On'], ['off', 'Off']].map(([id, l]) => chip('later', id, settings.later === id, l)).join('')}</div>
     <p>"When ready" adds them once ${TABLES.unlockShare * 100}% of the tables up to 10 are learned. ${state.laterUnlocked ? 'They have been unlocked.' : ''}</p>
-    <h2>Learned so far</h2><p>Learned means right first time in under 3 seconds on 3 different days. Each table counts multiplying and dividing.</p>
-    <div class="progress">${all.map(t => `<div><span>${t} times</span><span>${learnt(t)}</span></div>`).join('')}</div>
-    <h2>Start the whole game again</h2><p>This removes the cat, the coins and everything learned on this tablet. It cannot be undone.</p>
+    ${otherDevice()}
+    <h2>Start the whole game again</h2><p>This removes the cat, the coins and everything learned ${sync.on ? 'for this player, on every device' : 'on this device'}. It cannot be undone.</p>
     <div class="row"><button class="btn plain hold" data-hold="restart">Hold to erase and start again</button></div>
     <div class="row"><button class="btn go" data-act="home">Done</button></div></div></div>`
+}
+
+async function copy(text, done) {
+  try { await navigator.clipboard.writeText(text); say(done) } catch { say('Could not copy. Press and hold the ID to select it.') }
 }
 
 // ---- Taps ----
 
 const acts = {
-  home: () => { quiz = null; go(state.stage === 'choose' ? choose : place) },
+  home: () => {
+    const wasPlaying = quiz
+    quiz = null
+    if (broken) return go(stuck)
+    go(state.stage === 'choose' ? choose : place)
+    if (updater.moveIfSafe()) return
+    if (sync.clash) go(compare)
+    else if (wasPlaying) sync.now()
+  },
+  retry: () => { openGame(); acts.home(); updater.check() },
+  'keep-mine': async () => { if (other) other = null; else await sync.settle('mine'); acts.home() },
+  'use-theirs': async () => { if (other) await useOther(); else await sync.settle('theirs') },
   leave: () => acts.home(),
   practise: () => startQuiz('practice'),
   race: () => startQuiz('race'),
@@ -298,10 +446,17 @@ const acts = {
     if (!next.length) return say('Keep at least one table.')
     state.settings.tables = next; save(); keepScroll(grownups)
   },
+  'map-op': id => { map = { ...map, op: id }; keepScroll(grownups) },
+  'map-view': id => { map.view = id; keepScroll(grownups) },
+  square: id => { map.at = map.at === id ? null : id; keepScroll(grownups) },
+  'copy-link': () => copy(link(), 'Link copied.'),
+  'copy-id': () => copy(device.id, 'Player ID copied.'),
+  'open-id': () => openPlayer(findId(app.querySelector('#other-id').value)),
   later: id => { state.settings.later = id; save(); keepScroll(grownups) }
 }
 const held = {
   grownups: () => go(grownups),
+  fresh: () => { device.setAside(); broken = null; state = G.newGame(); save(); go(place) },
   restart: () => { state = G.newGame(); save(); go(place) }
 }
 function keepScroll(screen) {
@@ -339,6 +494,18 @@ addEventListener('keydown', e => {
   else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') quiz.waiting ? app.querySelector('[data-act=next]')?.click() : press('ok')
 })
 // Waking the tablet on a new day
-document.addEventListener('visibilitychange', () => { if (!document.hidden && show === place) place() })
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return sync.now()
+  if (show === place) place()
+  if (navigator.onLine) updater.check()
+  if (!quiz) sync.pull()
+})
 
-acts.home()
+openGame()
+if (sync.on && navigator.onLine) { // start from the newest game, without waiting long for it
+  app.innerHTML = '<div class="moment"><h1>Miaowtiply</h1></div>'
+  await Promise.race([sync.pull(), new Promise(done => setTimeout(done, 2500))])
+}
+if (show === place && !quiz) acts.home()
+readLink()
+updater.check()

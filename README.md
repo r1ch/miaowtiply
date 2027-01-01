@@ -22,9 +22,12 @@ A question counts as **learned** when it is right first time in under 3 seconds 
 | `js/config.js` | Every price, threshold and the cats |
 | `js/facts.js`, `js/learning.js` | The questions, and which to ask next |
 | `js/round.js`, `js/game.js` | Rounds, shop, visit and cat care |
-| `js/save.js` | Saving: `load()` and `save(state)` |
+| `js/save.js`, `js/sync.js` | Saving on the device, and online |
+| `js/update.js` | Moving to a new version |
+| `js/progress.js` | The grown-ups' progress maps |
 | `js/art.js`, `js/app.js` | Artwork and screens |
-| `aws/` | Draft server for saved games. **Not deployed or used yet** |
+| `js/qr.js` | QR codes |
+| `aws/` | The server for online saving. **Not deployed yet** |
 
 ## Run it
 
@@ -34,8 +37,16 @@ A question counts as **learned** when it is right first time in under 3 seconds 
 
 The stamp puts a version on every script, because the site's cache holds on to them for hours and an old one must never run beside a new one.
 
-## Saving
+## Saving and upgrades
 
-Progress is kept in the browser on one device. Clearing Silk's data erases it.
+Each player gets a random ID on first run, and their game is kept under it in the browser. Settings shows the last five characters. Clearing the browser's data erases the game.
 
-`aws/` is a draft Lambda and DynamoDB table that would keep it online instead. A long random id is the only key to a saved game, and each save names the revision it follows so an old tablet can't overwrite newer progress. To use it: set the deploy bucket in `aws/package.json`, run `cd aws && npm run deploy`, then add a second store to `js/save.js` that calls it.
+Saves carry a schema number, and `js/save.js` upgrades older ones a step at a time, keeping a copy of what was there before. **Never ship a change to the saved game without a migration and a fixture**: see `CLAUDE.md`.
+
+An open game checks `version.json` once a minute and moves to a new version when it is next on the home screen.
+
+## Online saving (off)
+
+With an API address in `js/config.js`, games are also saved online and can be opened on another device by QR code, link or ID. The server is one Lambda and one DynamoDB table in `aws/`. **It is not deployed yet.** Each save names the revision it follows, so an older device can't overwrite newer progress: the player is shown both games and chooses.
+
+To deploy or remove it, see [aws/README.md](aws/README.md).

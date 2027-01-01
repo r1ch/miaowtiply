@@ -1,0 +1,91 @@
+// Keeps a game saved online too. Playing never waits for it: changes are kept here and sent when they can be.
+// Does nothing at all while there is no API address in config.js.
+import { upgrade, isBlank, SaveProblem } from './save.js'
+
+export function createSync({ api, device, getState, onFresh, onClash, onNewer, problem = () => null, fetch = globalThis.fetch.bind(globalThis), wait = 8000 }) {
+  let timer = null, busy = null, clash = null
+
+  // The ID travels in a header, never in an address, so it stays out of web logs
+  const call = (method, id, body) => fetch(api + '/game', {
+    method, headers: { 'x-player': id, ...(body && { 'content-type': 'application/json' }) },
+    body: body && JSON.stringify(body), cache: 'no-store', signal: AbortSignal.timeout(10000)
+  })
+
+  // { found: 'yes', revision, state } or { found: 'no' | 'offline' | 'newer' }
+  async function look(id) {
+    let reply
+    try {
+      const r = await call('GET', id)
+      if (r.status === 404) return { found: 'no' }
+      if (!r.ok) return { found: 'offline' }
+      reply = await r.json()
+    } catch { return { found: 'offline' } }
+    try { return { found: 'yes', revision: reply.revision, state: upgrade(reply.state) } } catch (e) {
+      if (e instanceof SaveProblem && e.kind === 'newer') { onNewer(); return { found: 'newer' } }
+      return { found: 'offline' }
+    }
+  }
+
+  // The server has something this device has not seen
+  function meet(theirs) {
+    const mine = device.sync
+    if (theirs.state.saved && mine.sent.includes(theirs.state.saved)) { // our own save, whose reply got lost
+      device.setSync({ revision: theirs.revision, sent: [] })
+      return push()
+    }
+    if (!mine.dirty || isBlank(getState())) {
+      device.take(device.id, theirs.state, theirs.revision)
+      return onFresh(theirs.state)
+    }
+    clash = theirs
+    onClash(theirs)
+  }
+
+  async function push() {
+    if (clash || problem() || !device.sync.dirty) return // a game that will not open is never sent
+    if (!device.sync.revision && isBlank(getState())) return // nothing worth sending yet
+    const id = device.id, state = structuredClone(getState())
+    device.setSync({ sent: [...device.sync.sent, state.saved].slice(-20) })
+    try {
+      const r = await call('PUT', id, { revision: device.sync.revision, state })
+      if (id !== device.id) return
+      if (r.ok) device.setSync({ revision: (await r.json()).revision, dirty: getState().saved !== state.saved, sent: [] })
+      else if (r.status === 409) {
+        const theirs = await look(id)
+        if (theirs.found === 'yes' && id === device.id) await meet(theirs)
+      }
+    } catch { /* offline: it stays dirty and goes later */ }
+  }
+
+  async function pull() {
+    if (clash || problem() === 'newer') return
+    const id = device.id, theirs = await look(id)
+    if (id !== device.id) return
+    if (theirs.found === 'yes' && problem()) { // the copy here is broken, the one online is not
+      device.take(id, theirs.state, theirs.revision)
+      return onFresh(theirs.state)
+    }
+    if (theirs.found === 'yes' && theirs.revision > device.sync.revision) return meet(theirs)
+    if (theirs.found === 'yes' && theirs.revision < device.sync.revision) device.setSync({ revision: theirs.revision, dirty: true })
+    if (theirs.found === 'no') device.setSync({ revision: 0, dirty: true })
+    if (theirs.found === 'yes' || theirs.found === 'no') return push()
+  }
+
+  // One conversation with the server at a time
+  const queue = job => busy = (busy ?? Promise.resolve()).then(job)
+  const on = !!api
+  return {
+    on, look,
+    soon() { if (on && !timer) timer = setTimeout(() => { timer = null; queue(push) }, wait) },
+    now: async () => { if (on) { clearTimeout(timer); timer = null; await queue(push) } },
+    pull: async () => { if (on) await queue(pull) },
+    get clash() { return clash },
+    async settle(keep) { // 'mine' or 'theirs'
+      const theirs = clash
+      clash = null
+      if (keep === 'theirs') { device.take(device.id, theirs.state, theirs.revision); return onFresh(theirs.state) }
+      device.setSync({ revision: theirs.revision, dirty: true })
+      await queue(push)
+    }
+  }
+}
