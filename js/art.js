@@ -5,6 +5,16 @@ import { COATS, PIECES } from './coats.js'
 const LAP = `<g transform="translate(400 530)"><path d="M-190 70c0-70 50-92 100-88 34 2 60 14 90 14s56-12 90-14c50-4 100 18 100 88v400h-380z" fill="#5B6FA8"/>
   <path d="M0-4v474M-120-14l-14 84v400M120-14l14 84v400" stroke="#4A5C90" stroke-width="5"/><path d="M-170 32h340" stroke="#F2C14B" stroke-width="7" stroke-dasharray="16 12"/></g>`
 
+// The cat flap, hung from y = 0. The living cat draws its own copy on top while it goes through.
+export const FLAP = {
+  x: 236, y: 350, tall: 84,
+  frame: '<path d="M-37 88V12Q-37-7-18-7H18Q37-7 37 12V88Z" fill="#7C6BB0"/>',
+  hole: '<path d="M-29 88V12Q-29 1-18 1H18Q29 1 29 12V88Z" fill="#6FB65C"/><path d="M-29 30V12Q-29 1-18 1H18Q29 1 29 12V30Z" fill="#4E9A55"/>',
+  clip: 'M-29 92V12Q-29 1-18 1H18Q29 1 29 12V92Z',
+  door: '<path d="M-27 84V12Q-27 2-17 2H17Q27 2 27 12V84Z" fill="#DCEBFA" stroke="#B9CDE6" stroke-width="2.5"/><path d="M-16 20L8 8M-16 36L16 18" stroke="#fff" stroke-width="5" stroke-linecap="round"/><g fill="#9DB6D6"><ellipse cy="62" rx="8" ry="6.5"/><circle cx="-10" cy="53" r="3.2"/><circle cx="-4" cy="48" r="3.2"/><circle cx="4" cy="48" r="3.2"/><circle cx="10" cy="53" r="3.2"/></g>'
+}
+// Panes of the garden door, for seeing the cat through
+export const GLASS = 'M40 96h112v342h-112zM162 96h112v244h-112z'
 const ITEMS = {
   garden: `<rect x="28" y="84" width="258" height="354" rx="8" fill="#fff"/><rect x="40" y="96" width="234" height="342" fill="#9AD8F4"/><circle cx="88" cy="134" r="18" fill="#FFE07A"/><g fill="#fff"><ellipse cx="206" cy="132" rx="28" ry="10"/><ellipse cx="190" cy="124" rx="16" ry="10"/></g>
     <path d="M40 250q60-44 120-12 60-34 114 4v196H40z" fill="#8CCB74"/><path d="M40 300q110-38 234 0v138H40z" fill="#6FB65C"/>
@@ -12,7 +22,7 @@ const ITEMS = {
     <path d="M62 290v-34M82 290v-42M102 290v-32" stroke="#4E9A55" stroke-width="5"/><circle cx="62" cy="252" r="10" fill="#F08AB0"/><circle cx="82" cy="242" r="10" fill="#FFD25E"/><circle cx="102" cy="254" r="10" fill="#9484C6"/><g fill="#fff"><circle cx="62" cy="252" r="3.5"/><circle cx="82" cy="242" r="3.5"/><circle cx="102" cy="254" r="3.5"/></g>
     <path d="M150 262q8-14 18-3 11-10 16 4-2 12-17 15-15-3-17-16z" fill="#fff" opacity=".9"/>
     <g class="night-sky"><path d="M40 96h234v342H40z" fill="#1E2860" opacity=".66"/><path d="M96 112a24 24 0 1 0 14 38a19 19 0 0 1-14-38z" fill="#FFF1BF"/><path d="M196 112l2.5 6 6 2.5-6 2.5-2.5 6-2.5-6-6-2.5 6-2.5zM246 138l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM132 150l2 4 4 2-4 2-2 4-2-4-4-2 4-2zM178 158l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#fff"/></g><rect data-act="sky" x="46" y="100" width="84" height="70" fill="transparent"/>
-    <path d="M152 96h10v342h-10z" fill="#fff"/><path d="M162 340h112v98H162z" fill="#fff"/><rect x="240" y="352" width="42" height="60" rx="14" fill="#7C6BB0"/><path class="sway" d="M246 362q0-4 15-4t15 4v38h-30z" fill="#DCEBFA"/>`,
+    <path d="M152 96h10v342h-10z" fill="#fff"/><path d="M162 340h112v98H162z" fill="#fff"/><path d="M172 350h18v78h-18z" fill="none" stroke="#DCD6EA" stroke-width="3"/><g transform="translate(236 350)">${FLAP.frame}${FLAP.door}</g>`,
   certificate: `<path d="M578 62l-34 20M578 62l34 20" stroke="#6B5B4B" stroke-width="3"/><circle cx="578" cy="62" r="4" fill="#6B5B4B"/><rect x="526" y="80" width="104" height="74" rx="5" fill="#D99F26"/><rect x="534" y="88" width="88" height="58" fill="#FFFBEF"/><path d="M546 100h64M554 110h48" stroke="#4A5C90" stroke-width="5" stroke-linecap="round"/><g fill="#BF3F63"><ellipse cx="562" cy="134" rx="7" ry="5.5"/><circle cx="553" cy="128" r="3"/><circle cx="559" cy="122" r="3"/><circle cx="566" cy="122" r="3"/><circle cx="571" cy="128" r="3"/></g><path d="M596 132l-5 16 7-4 7 4-5-16z" fill="#24785A"/><circle cx="598" cy="128" r="9" fill="#2F9A73"/>`,
   perch: `<path d="M292 262h216v20H292z" fill="#B77B4B"/><path d="M304 244h192q12 0 12 18H292q0-18 12-18z" fill="#F08A7B"/><path d="M322 282v22l-14-22M478 282v22l14-22" fill="#8F5B34"/>`,
   tree: `<path d="M676 158h22v292h-22zM728 262h20v188h-20z" fill="#D9BE94"/><path d="M676 180h22M676 200h22M676 220h22M676 240h22M676 300h22M676 320h22M676 340h22M728 290h20M728 310h20M728 400h20" stroke="#B7976A" stroke-width="5"/><rect x="636" y="144" width="98" height="20" rx="10" fill="#7C6BB0"/><rect x="690" y="248" width="96" height="20" rx="10" fill="#7C6BB0"/><rect x="630" y="356" width="130" height="78" rx="12" fill="#9484C6"/><circle cx="676" cy="398" r="26" fill="#43386B"/><rect x="624" y="434" width="162" height="20" rx="8" fill="#7C6BB0"/>`,
@@ -54,10 +64,11 @@ const PLACES = {
     x: 685, y: 150, scale: .68, rest: 'loaf', by: 'leap', out: [{ x: 650, y: 360, scale: .74, by: 'leap' }, { ...FLOOR, by: 'leap' }],
     way: () => [FLOOR, { x: 656, y: 362, scale: .74, by: 'leap' }, { x: 676, y: 322, scale: .68, by: 'climb', dir: 1 }, { x: 676, y: 236, scale: .68, by: 'climb', dir: 1 }]
   },
-  // out through the cat flap, to sit on the grass
+  // out through the cat flap, up the garden, and back again
   garden: {
-    x: 218, y: 296, scale: .38, act: 'butterfly', way: () => [{ x: 300, y: 462, scale: .9 }, { x: 262, y: 414, scale: .4, by: 'flap' }, { x: 256, y: 300, scale: .36, by: 'hidden' }],
-    out: [{ x: 256, y: 300, scale: .36 }, { x: 262, y: 414, scale: .4, by: 'flap' }, { x: 300, y: 462, scale: .9 }]
+    x: 218, y: 300, scale: .38, act: 'butterfly', by: 'away', outside: true,
+    way: () => [{ x: 288, y: 470, scale: .86 }, { x: 236, y: 438, scale: .45, by: 'flapout' }],
+    out: [{ x: 236, y: 438, scale: .45, by: 'toward' }, { x: 282, y: 474, scale: .86, by: 'flapin' }]
   },
   eating: { x: 366, y: 534, scale: 1.12, quiet: true },     // beside each bowl
   drinking: { x: 264, y: 534, scale: 1.12, quiet: true },
@@ -85,7 +96,7 @@ const POUR = `<g class="pour"><g transform="translate(560 420)rotate(-112)scale(
 // cat: { look, level, lap, shiny } or null. The cat gets a layer of its own, so the room is not redrawn as it moves.
 export function room({ items, justBought, cat, done = {}, clumps = 0, pour, label }) {
   const has = id => items.includes(id), hiding = cat?.level === 'hiding', out = cat && !hiding && cat.level !== 'peeking'
-  const drawn = DRAW_ORDER.filter(has).map(id => `<g class="${id === justBought ? 'arrive' : ''}" ${out && !cat.lap && PLACES[id] && !PLACES[id].quiet ? `data-act="use" data-id="${id}"` : id === 'certificate' ? 'data-act="bow"' : ''}>${ITEMS[id]}</g>`).join('')
+  const drawn = DRAW_ORDER.filter(has).map(id => `<g class="${id === justBought ? 'arrive' : ''}" ${out && !cat.lap && PLACES[id] && !PLACES[id].quiet ? `data-act="use" data-id="${id}"` : id === 'certificate' ? 'data-act="bow"' : ''}>${id === 'carrier' && out && has('garden') ? `<g transform="translate(12 198)scale(.55)">${ITEMS.carrier}</g>` : ITEMS[id]}</g>`).join('')
   const mess = has('litter') ? `<g class="mess">${[626, 690, 656, 722, 598].slice(0, clumps).map((x, i) => clump(x, 499 + i % 2 * 4, .8)).join('')}</g>` : ''
   const eye = x => `<circle cx="${x}" cy="374" r="12" fill="${COATS[cat.look].eye}"/><ellipse cx="${x}" cy="374" rx="5" ry="10" fill="#111"/><circle cx="${x - 4}" cy="369" r="3" fill="#fff"/>`
   const inCarrier = hiding ? `<g class="cat" data-act="pet"><rect x="70" y="316" width="136" height="110" rx="18" fill="transparent"/><g class="blink">${eye(119)}${eye(157)}</g></g>` : ''

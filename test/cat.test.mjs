@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { CATS } from '../js/config.js'
 import { COATS, OUTFITS, PIECES, TOYS } from '../js/coats.js'
 import { catPicture, MOODS } from '../js/cat.js'
-import { boxPicture, dressingRoom, outfitPicture, playRoom, room, spot, toyPicture } from '../js/art.js'
+import { FLAP, boxPicture, dressingRoom, outfitPicture, places, playRoom, room, spot, toyPicture } from '../js/art.js'
 
 test('every cat has a coat, and the six first ones are still there', () => {
   assert.deepEqual(CATS.map(c => c.id).sort(), Object.keys(COATS).sort())
@@ -47,4 +47,11 @@ test('everything to wear fits every cat, alone and one in each place', () => {
 test('every toy, outfit, box and new room has its picture', () => {
   const art = [...Object.keys(TOYS).map(toyPicture), ...Object.keys(OUTFITS).map(outfitPicture), boxPicture('toybox'), boxPicture('dressingbox'), playRoom(), dressingRoom(), playRoom({ toys: Object.keys(TOYS) }), dressingRoom({ outfits: Object.keys(OUTFITS) })]
   for (const a of art) assert.ok(a.includes('<svg') && !/undefined|NaN/.test(a), a.slice(0, 200))
+})
+
+test('the way out to the garden and back both go through the cat flap', () => {
+  const { garden } = places(['garden'])
+  assert.ok(garden.outside && garden.way().at(-1).by === 'flapout' && garden.out.at(-1).by === 'flapin')
+  const drawn = room({ items: ['garden'], cat: { look: 'ginger', level: 'purring' }, label: 'x' })
+  assert.equal(drawn.split(FLAP.door).length - 1, 1)
 })
