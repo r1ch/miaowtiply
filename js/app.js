@@ -3,7 +3,7 @@ import { HOME_ITEMS, EXTRAS, CARE, CATS, NAME_IDEAS, NAME_LENGTH, VISIT, VISITOR
 import * as G from './game.js'
 import { createRound } from './round.js'
 import { record, pickRound, pickVisit, isLearned } from './learning.js'
-import { parse, activeTables } from './facts.js'
+import { parse, activeTables, allOn } from './facts.js'
 import { room, catPortrait, itemIcon, visitor, coin, paw } from './art.js'
 import { deviceStore, findId, isBlank } from './save.js'
 import { createSync } from './sync.js'
@@ -404,8 +404,8 @@ function progressMap() {
   }
   return `<div class="row">${chip('map-op', 'x', map.op === 'x', 'Multiply')}${chip('map-op', '/', map.op === '/', 'Divide')}</div>
     <div class="row">${Object.entries(VIEWS).map(([id, v]) => chip('map-view', id, map.view === id, v.name)).join('')}</div>
-    <div class="map"><span class="corner">${map.op === 'x' ? '×' : '÷'}</span>${n.map(b => `<span>${b}</span>`).join('')}${n.map(a => `<span>${a}</span>${n.map(b => cell(a, b)).join('')}`).join('')}</div>
-    <p>${map.op === 'x' ? 'Each square is row times column. 7 × 8 and 8 × 7 are kept as one question.' : 'The row is what you divide by. The column is the answer.'} ${view.note}</p>
+    <div class="map"><span class="corner">${map.op === 'x' ? '×' : '÷'}</span>${n.map(b => `<span>${b}</span>`).join('')}${n.map(a => `<span class="${activeTables(state).includes(a) ? '' : 'off'}">${a}</span>${n.map(b => cell(a, b)).join('')}`).join('')}</div>
+    <p>${map.op === 'x' ? 'Each square is row times column. 7 × 8 and 8 × 7 are kept as one question, so a table that is off can still fill in.' : 'The row is what you divide by. The column is the answer.'} ${view.note} Row numbers in grey are tables not being asked.</p>
     <div class="key-row">${view.key.map(([label, name], i) => `<span><i class="sq s${i}">${label}</i>${name}</span>`).join('')}</div>
     ${squareDetails()}`
 }
@@ -451,9 +451,9 @@ function grownups() {
     <p>This device's player ID ends in <b>${device.id.slice(-5)}</b>. Game version <b>${VERSION}</b>.</p>
     <h2>Progress</h2>${progressMap()}${overTime()}
     <h2>Tables to practise</h2><div class="row">${TABLES.choices.map(t => chip('table', t, settings.tables.includes(t))).join('')}</div>
-    <p>Asking now, multiplying and dividing: <b>${activeTables(state).join(', ')}</b>. Every round mixes them.</p>
+    <p>Asking now, multiplying and dividing: <b>${activeTables(state).join(', ')}</b>. Every round mixes them.${allOn(settings) ? '' : ' A table that is off is never asked, but its number can still come second, as in 7 × 6 from the 7s.'}</p>
     <h2>11s and 12s</h2><div class="row">${[['auto', 'When ready'], ['on', 'On'], ['off', 'Off']].map(([id, l]) => chip('later', id, settings.later === id, l)).join('')}</div>
-    <p>"When ready" adds them once ${TABLES.unlockShare * 100}% of the 2 to 10 tables are learned. ${state.laterUnlocked ? 'They have been unlocked.' : ''}</p>
+    <p>"When ready" adds them once ${TABLES.unlockShare * 100}% of the 2 to 10 tables are learned, and only while all of those are switched on. ${settings.later === 'auto' && state.laterUnlocked && allOn(settings) ? 'They have been unlocked.' : ''}</p>
     ${otherDevice()}
     <h2>Start the whole game again</h2><p>This removes the cat, the coins and everything learned ${sync.on ? 'for this player, on every device' : 'on this device'}. It cannot be undone.</p>
     <div class="row"><button class="btn plain hold" data-hold="restart">Hold to erase and start again</button></div>

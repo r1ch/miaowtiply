@@ -42,6 +42,16 @@ test('a game carries on from one device to another and back', async () => {
   assert.deepEqual([a.state.coins, a.log], [150, ['fresh']])
 })
 
+test('tables switched off by hand stay off on every device', async () => {
+  const { tablet } = world(), a = tablet(), b = tablet(), tables = [2, 3, 4, 5, 7, 10]
+  a.state.settings.tables = tables
+  a.earn(100); await a.sync.now()
+  await b.join(a.device.id)
+  b.earn(50); await b.sync.now()
+  await a.sync.pull()
+  assert.deepEqual([a.state.settings.tables, b.state.settings.tables, a.device.load().settings.tables], [tables, tables, tables])
+})
+
 test('an older device cannot overwrite newer progress, and is asked', async () => {
   for (const [keep, coins] of [['theirs', 150], ['mine', 101]]) {
     const { tablet, store } = world(), a = tablet(), b = tablet()

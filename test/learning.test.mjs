@@ -55,6 +55,36 @@ test('11s and 12s join by themselves at 80% learned, or by the switch', () => {
   assert.ok(activeTables({ ...newGame(), settings: { tables: [2], later: 'on' } }).includes(11))
 })
 
+test('11s and 12s never join by themselves while any of 2 to 10 is switched off', () => {
+  for (const off of [[6], [9], [8, 9], [6, 8, 9]]) {
+    const s = newGame()
+    learn(s, factsFor(TABLES.start))
+    assert.ok(activeTables(s).includes(11))
+    s.settings.tables = TABLES.start.filter(t => !off.includes(t))
+    assert.deepEqual(activeTables(s), s.settings.tables)
+    for (const q of [...pickRound(s, D[3]), ...pickVisit(s)]) assert.ok([parse(q.id).a, parse(q.id).b].every(n => n <= 10))
+    s.settings.later = 'on'
+    assert.ok(activeTables(s).includes(12))
+    s.settings = { tables: [...TABLES.start], later: 'auto' }
+    assert.ok(activeTables(s).includes(11))
+  }
+})
+
+test('only tables that are on are written first, each in full and evenly', () => {
+  for (const off of [[6, 8, 9], [7], [1, 2, 3, 4, 5, 6, 8, 9, 10], []]) {
+    const s = newGame(), on = s.settings.tables = TABLES.start.filter(t => !off.includes(t)), uses = {}, texts = new Set()
+    const firstOf = q => { const [x, op, y] = q.text.split(' ').map((w, i) => i === 1 ? w : Number(w)); return op === '×' ? x : y }
+    for (let r = 0; r < 300; r++) {
+      const round = pickRound(s, D[0])
+      assert.deepEqual([...new Set(round.map(firstOf))].sort((a, b) => a - b), on)
+      for (const q of [...round, ...(r % 10 ? [] : pickVisit(s))]) { assert.ok(on.includes(firstOf(q)), q.text); uses[firstOf(q)] = (uses[firstOf(q)] ?? 0) + 1; texts.add(q.text) }
+      round.forEach((q, i) => record(s, q.id, { right: i % 5 !== 0, ms: 4000, today: D[0] }))
+    }
+    assert.ok(Math.max(...Object.values(uses)) / Math.min(...Object.values(uses)) < 1.35, JSON.stringify(uses))
+    for (const t of on) for (let n = 2; n <= 10; n++) for (const text of [`${t} × ${n}`, `${t * n} ÷ ${t}`]) assert.ok(texts.has(text), text)
+  }
+})
+
 test('a first round is 15 different questions mixing both kinds', () => {
   for (let i = 0; i < 50; i++) {
     const round = pickRound(newGame(), D[0])

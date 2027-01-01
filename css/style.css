@@ -98,6 +98,7 @@ input { font: inherit; font-size: 26px; text-align: center; width: min(90%, 340p
 .grown { max-width: 760px; width: 100%; display: grid; gap: 16px; text-align: left; } .grown .row { justify-content: flex-start; gap: 8px; }
 .grown p { font-size: 17px; color: var(--soft); } .grown .chip { min-width: 56px; }
 .map { display: grid; grid-template-columns: 26px repeat(12, minmax(0, 1fr)); gap: 3px; } .map > span { display: grid; place-items: center; font-size: 15px; color: var(--soft); }
+.map > .off { opacity: .45; }
 .sq { aspect-ratio: 1; display: grid; place-items: center; padding: 0; border-radius: 6px; font-size: clamp(11px, 2.3vmin, 16px); font-style: normal; border: 2px solid transparent; }
 .s0 { background: #fff; border-color: var(--line); } .s1 { background: #86AAE0; color: var(--ink); } .s2 { background: #4A7BC4; color: #fff; } .s3 { background: #1F4484; color: #fff; }
 .sq.here { outline: 4px solid var(--go); outline-offset: 0; z-index: 1; }

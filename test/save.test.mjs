@@ -82,6 +82,19 @@ test('having passed the visit without choosing, the cats are there to save up fo
   assert.ok(setGoal(now, 'calico'))
 })
 
+test('tables switched off by hand stay off through every upgrade, save and reopening', () => {
+  const tables = [2, 3, 4, 5, 7, 10]
+  for (const { text } of fixtures) {
+    const old = JSON.parse(text), storage = own(JSON.stringify({ ...old, settings: { ...old.settings, tables } }))
+    for (let i = 0; i < 3; i++) {
+      const device = deviceStore(storage), state = device.load()
+      assert.deepEqual(state.settings.tables, tables)
+      record(state, '2x3', { right: true, ms: 2000, today: '2027-02-01' })
+      device.save(state)
+    }
+  }
+})
+
 test('a migration that fails leaves the save alone and says so', () => {
   const storage = own(first)
   const device = deviceStore(storage, { steps: { 1: () => { throw new Error('bug') } } })

@@ -1,6 +1,6 @@
 // What the player knows, and which questions to ask next.
 import { ROUND, LEARNED, TABLES, VISIT, KEEP } from './config.js'
-import { factsFor, activeTables, effort, parse, question } from './facts.js'
+import { factsFor, activeTables, effort, parse, question, tablesOf } from './facts.js'
 
 export const isLearned = record => (record?.days.length ?? 0) >= LEARNED.days
 
@@ -47,38 +47,52 @@ export function shuffle(list, random = Math.random) {
   return out
 }
 
-// Chooses questions so that the tables, and multiplying and dividing, come up evenly.
-// Each time it takes the one whose tables have been used least; equal ones go in list order.
+// Chooses questions so that the tables that are on, the numbers they are paired with, and
+// multiplying and dividing, all come up evenly. Each time it takes the one most due by that
+// measure; equal ones go in list order.
 function chooser(tables) {
-  const chosen = [], families = new Set(), used = {}, kinds = { true: 0, false: 0 }
-  const both = id => { const { a, b } = parse(id); return [a, b] }
-  const times = t => used[t] ?? 0
-  const count = (id, by) => { for (const t of both(id)) used[t] = times(t) + by; kinds[parse(id).division] += by }
-  const cost = id => {
-    const { division } = parse(id)
-    return both(id).reduce((sum, t) => sum + times(t), 0) + 2 * Math.max(0, kinds[division] - kinds[!division])
+  const chosen = [], families = new Set() // chosen: [{ id, table }], the table being the one written first
+  const used = {}, paired = {}, kinds = { true: 0, false: 0 }
+  const has = id => chosen.some(c => c.id === id)
+  const other = (id, table) => { const { a, b } = parse(id); return a === table ? b : a }
+  const count = ({ id, table }, by) => {
+    const n = other(id, table)
+    used[table] = (used[table] ?? 0) + by
+    paired[n] = (paired[n] ?? 0) + by
+    kinds[parse(id).division] += by
   }
-  const add = id => { chosen.push(id); families.add(parse(id).family); count(id, 1) }
+  const best = list => {
+    let found = null, least = Infinity
+    for (const id of list) {
+      const { division } = parse(id)
+      for (const table of tablesOf(id, tables)) {
+        const cost = 2 * (used[table] ?? 0) + (paired[other(id, table)] ?? 0) + 2 * Math.max(0, kinds[division] - kinds[!division])
+        if (cost < least) { least = cost; found = { id, table } }
+      }
+    }
+    return found
+  }
+  const add = pick => { chosen.push(pick); families.add(parse(pick.id).family); count(pick, 1) }
   return {
     chosen,
     take(list, upTo) {
       for (const relaxed of [false, true]) { // avoid 7 x 8 giving away 56 / 7, unless short of questions
         while (chosen.length < upTo) {
-          const open = list.filter(id => !chosen.includes(id) && (relaxed || !families.has(parse(id).family)))
-          if (!open.length) break
-          add(open.reduce((best, id) => cost(id) < cost(best) ? id : best))
+          const pick = best(list.filter(id => !has(id) && (relaxed || !families.has(parse(id).family))))
+          if (!pick) break
+          add(pick)
         }
       }
     },
-    // Swaps in a question for any table still left out, in place of one whose tables are all used elsewhere
+    // Swaps in a question for any table still left out, in place of one from a table used more than once
     cover(list) {
-      for (const t of tables.filter(t => !times(t))) {
-        const extra = list.find(id => both(id).includes(t))
-        const spare = chosen.findLastIndex(id => { count(id, -1); const ok = both(id).every(times); count(id, 1); return ok })
-        if (!extra || spare < 0) continue
+      for (const table of tables.filter(t => !used[t])) {
+        const id = list.find(id => !has(id) && tablesOf(id, tables).includes(table))
+        const spare = chosen.findLastIndex(c => used[c.table] > 1)
+        if (!id || spare < 0) continue
         count(chosen[spare], -1)
         chosen.splice(spare, 1)
-        add(extra)
+        add({ id, table })
       }
     }
   }
@@ -117,7 +131,7 @@ export function pickRound(state, today, random = Math.random) {
   // Only possible when grown-ups choose very few tables
   const pool = [...order]
   while (order.length < ROUND.questions && pool.length) order.push(pool[order.length % pool.length])
-  return order.map(id => question(id, random))
+  return order.map(({ id, table }) => question(id, table))
 }
 
 // The home visit asks only what has been practised, favouring ones answered right before.
@@ -127,5 +141,5 @@ export function pickVisit(state, random = Math.random) {
   take(ids.filter(id => state.facts[id]?.everRight), VISIT.questions)
   take(ids.filter(id => state.facts[id] && !state.facts[id].everRight), VISIT.questions)
   take(ids.filter(id => !state.facts[id]), VISIT.questions)
-  return shuffle(chosen, random).map(id => question(id, random))
+  return shuffle(chosen, random).map(({ id, table }) => question(id, table))
 }

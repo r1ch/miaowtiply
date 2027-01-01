@@ -28,13 +28,22 @@ export function factsFor(tables) {
 const EFFORT = { 1: 0, 2: 0, 5: 0, 10: 0, 3: 1, 4: 1, 9: 2, 11: 2, 6: 3, 7: 3, 8: 3, 12: 3 }
 export const effort = id => { const { a, b } = parse(id); return Math.min(EFFORT[a], EFFORT[b]) }
 
-export function question(id, random = Math.random) {
+// A question belongs to the table written first: 7 x 6 is from the 7s, and 42 / 7 is too.
+// Only tables that are on are ever written first, though any number can come second.
+export function tablesOf(id, active) {
+  const { division, a, b } = parse(id)
+  return (division || a === b ? [a] : [a, b]).filter(t => active.includes(t))
+}
+
+export function question(id, table = parse(id).a) {
   const { division, a, b, answer } = parse(id)
-  const [x, y] = random() < 0.5 ? [a, b] : [b, a]
+  const [x, y] = table === a ? [a, b] : [b, a]
   return { id, answer, text: division ? `${a * b} ÷ ${a}` : `${x} × ${y}` }
 }
 
+// 11s and 12s never join by themselves while a grown-up has any of 2 to 10 switched off.
+export const allOn = settings => TABLES.start.every(t => settings.tables.includes(t))
 export const activeTables = ({ settings, laterUnlocked }) => {
-  const later = settings.later === 'on' || (settings.later === 'auto' && laterUnlocked)
+  const later = settings.later === 'on' || (settings.later === 'auto' && laterUnlocked && allOn(settings))
   return later ? [...settings.tables, ...TABLES.later] : [...settings.tables]
 }
