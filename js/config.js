@@ -53,12 +53,24 @@ export const CARE = {
 }
 
 export const EXTRAS = [
-  { id: 'feather', name: 'Feather toy', price: 500 },
-  // Big ones can be saved up for, with a picture and a bar on the home screen
   { id: 'perch', name: 'Window perch', price: 3000, big: true },
   { id: 'tree', name: 'Cat tree', price: 8000, big: true },
   { id: 'garden', name: 'Cat garden and cat flap', price: 20000, big: true }
 ]
+
+// One toy and one piece of outfit can be owned without a box. Each box allows more, and opens a room.
+export const BOXES = [
+  { id: 'toybox', name: 'Toy box', price: 1500, opens: 'toys', room: 'Play room' },
+  { id: 'dressingbox', name: 'Dressing-up box', price: 1500, opens: 'outfits', room: 'Dressing room' }
+]
+// Names, slots and pictures are in coats.js and art.js, under the same ids. Ids are in saved games: never change one.
+export const TOY_PRICES = { cardboard: 200, mouse: 300, ball: 400, feather: 500, yarn: 700, bubbles: 900, laser: 1500, tunnel: 2500, fish: 4000 }
+export const OUTFIT_PRICES = {
+  flower: 400, party: 500, beanie: 600, beret: 700, sunhat: 800, tophat: 1200, pirate: 1500, wizard: 2500, crown: 5000,
+  glasses: 500, sunglasses: 900, hearts: 1200,
+  collar: 300, bow: 400, bandana: 500, scarf: 700, medal: 1500, pearls: 2500,
+  jumper: 1500, tutu: 2500, cape: 4000
+}
 
 // Trust = number of days with food, water and a clean tray. It never goes down.
 export const TRUST = [

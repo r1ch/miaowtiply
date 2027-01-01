@@ -251,7 +251,7 @@ test('a price never goes up for the cat being saved for, but may go down', () =>
 
 test('big things can be saved for once there is a cat, and the goal ends when bought', () => {
   const s = withCat(8000)
-  assert.deepEqual([G.setGoal(s, 'feather'), G.setGoal(s, 'ginger'), G.setGoal(s, 'tree')], [false, false, true])
+  assert.deepEqual([G.setGoal(s, 'post'), G.setGoal(s, 'ginger'), G.setGoal(s, 'tree')], [false, false, true])
   assert.ok(G.buy(s, 'perch'))
   assert.equal(s.goal.id, 'tree')
   s.coins = 8000

@@ -40,7 +40,10 @@ for (const { name, text } of fixtures) {
       }
       const storage = own(JSON.stringify(before)), state = deviceStore(storage).load()
       assert.equal(state.version, SCHEMA)
-      for (const key of Object.keys(before).filter(k => !['facts', 'version', 'settings', 'cat'].includes(k))) assert.deepEqual(state[key], before[key], key)
+      for (const key of Object.keys(before).filter(k => !['facts', 'version', 'settings', 'cat', 'items'].includes(k))) assert.deepEqual(state[key], before[key], key)
+      const moved = before.version < 6 ? ['feather'] : [] // it is a toy now
+      assert.deepEqual(state.items, before.items.filter(i => !moved.includes(i)))
+      if (before.version < 6) assert.deepEqual([state.toys, state.outfits, state.wearing, state.boxes], [before.items.filter(i => moved.includes(i)), [], [], []])
       assert.deepEqual(state.cat, before.version < 5 ? withBags(before.cat) : before.cat)
       assert.deepEqual(state.settings, { ...before.settings, tables: TABLES.start })
       assert.equal(Object.keys(state.facts).length, Object.keys(before.facts).length)
@@ -82,7 +85,7 @@ test('a cat already adopted, and things bought at the old prices, stay at no cos
   const old = { ...JSON.parse(fixtures.find(f => f.name === 'schema-3.json').text), coins: 35 }
   old.items.push('feather', 'perch', 'tree')
   const now = upgrade(old)
-  assert.deepEqual([now.cat, now.items, now.coins, now.goal, now.stage], [withBags(old.cat), old.items, 35, null, 'care'])
+  assert.deepEqual([now.cat, [...now.items.slice(0, -2), ...now.toys, ...now.items.slice(-2)], now.coins, now.goal, now.stage], [withBags(old.cat), old.items, 35, null, 'care'])
 })
 
 test('moving to bags keeps every meal, gives litter, and never asks for a job twice in a day', () => {

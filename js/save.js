@@ -4,7 +4,7 @@
 // `migrations` and adding a fixture in test/fixtures. See CLAUDE.md.
 import { newGame } from './game.js'
 
-export const SCHEMA = 5
+export const SCHEMA = 6
 
 // Each step takes a save from that schema to the next one, and keeps any field it does not know.
 const migrations = {
@@ -24,14 +24,19 @@ const migrations = {
     if (!s.cat) return { ...s, version: 5 }
     const { meals, ...cat } = s.cat
     return { ...s, version: 5, cat: { scoop: null, ...cat, supplies: { food: meals > 0 ? [{ of: Math.max(4, meals), left: meals }] : [], litter: [{ of: 4, left: 4 }] } } }
-  }
+  },
+  // Toys and outfits have lists of their own, with a box for each. A feather already owned is the first toy.
+  5: s => ({
+    toys: s.items.includes('feather') ? ['feather'] : [], outfits: [], wearing: [], boxes: [],
+    ...s, version: 6, items: s.items.filter(i => i !== 'feather')
+  })
 }
 
 export class SaveProblem extends Error {
   constructor(kind, cause) { super(`Saved game is ${kind}`, { cause }); this.kind = kind } // 'newer' or 'unreadable'
 }
 
-const usable = s => Number.isFinite(s.coins) && Array.isArray(s.items) && ['home', 'choose', 'care'].includes(s.stage) &&
+const usable = s => Number.isFinite(s.coins) && [s.items, s.toys, s.outfits, s.wearing, s.boxes].every(Array.isArray) && ['home', 'choose', 'care'].includes(s.stage) &&
   !!s.facts && typeof s.facts === 'object' && Array.isArray(s.settings?.tables) && (s.stage !== 'care' || !!s.cat)
 
 export function upgrade(saved, steps = migrations) {

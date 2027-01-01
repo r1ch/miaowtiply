@@ -1,8 +1,9 @@
 // The rules of the home, the visit and the cat. Each action changes the state and says if it worked.
-import { HOME_ITEMS, VISIT, CARE, SUPPLIES, CLUMPS, EXTRAS, TRUST, TABLES, CATS, NAME_LENGTH } from './config.js'
+import { HOME_ITEMS, VISIT, CARE, SUPPLIES, CLUMPS, EXTRAS, BOXES, TOY_PRICES, OUTFIT_PRICES, TRUST, TABLES, CATS, NAME_LENGTH } from './config.js'
+import { OUTFITS, TOYS, festive } from './coats.js'
 
 export const newGame = () => ({
-  version: 5, // the save's shape: see save.js
+  version: 6, // the save's shape: see save.js
   stage: 'home', // home -> choose -> care
   met: false, // has the visitor's first letter been shown?
   coins: 0,
@@ -10,6 +11,11 @@ export const newGame = () => ({
   rounds: 0,
   goal: null, // { id, price } of the cat or big thing being saved up for
   items: [],
+  // Lists of ids. One this version doesn't know is left alone: a newer version may have added it.
+  toys: [],
+  outfits: [],
+  wearing: [], // one for each slot at most
+  boxes: [],
   facts: {},
   daily: {},
   laterUnlocked: false,
@@ -34,8 +40,22 @@ export function earn(state, coins) {
   state.earned += coins
 }
 
-// What can be saved up for now: a cat after the visit, then the big things
-const goals = state => state.stage === 'choose' ? CATS : state.stage === 'care' ? EXTRAS.filter(i => i.big && !state.items.includes(i.id)) : []
+// Everything sold once there is a cat. kind is the list in the save that it goes into.
+const priced = (kind, prices, names) => Object.entries(prices).map(([id, price]) => ({ id, kind, price, name: names[id]?.name ?? id }))
+export const CATALOGUE = [
+  ...EXTRAS.map(i => ({ ...i, kind: 'items' })), ...BOXES.map(i => ({ ...i, kind: 'boxes' })),
+  ...priced('toys', TOY_PRICES, TOYS), ...priced('outfits', OUTFIT_PRICES, OUTFITS)
+]
+export const owns = (state, item) => state[item.kind ?? 'items'].includes(item.id)
+
+// The box needed before another toy or piece of outfit can be bought, or null
+export function boxFor(state, item) {
+  const box = BOXES.find(b => b.opens === item.kind)
+  return box && state[item.kind].length && !owns(state, item) && !state.boxes.includes(box.id) ? box : null
+}
+
+// What can be saved up for now: a cat after the visit, then anything in the shop
+const goals = state => state.stage === 'choose' ? CATS : state.stage === 'care' ? CATALOGUE.filter(i => !owns(state, i)) : []
 
 // The price shown when saving began is kept, so it can go down but never up
 export const priceOf = (state, item) => state.goal?.id === item.id ? Math.min(state.goal.price, item.price) : item.price
@@ -48,20 +68,39 @@ export function setGoal(state, id) {
   return true
 }
 
-// { item, price, have, ready } or null
+// { item, price, have, box, ready } or null. box: what has to be bought first
 export function goalNow(state) {
   const item = state.goal && goals(state).find(i => i.id === state.goal.id)
   if (!item) return null
-  const price = priceOf(state, item)
-  return { item, price, have: Math.min(state.coins, price), ready: state.coins >= price }
+  const price = priceOf(state, item), box = boxFor(state, item)
+  return { item, price, box, have: Math.min(state.coins, price), ready: !box && state.coins >= price }
 }
 
 export function buy(state, id) {
-  const item = (state.stage === 'care' ? EXTRAS : HOME_ITEMS).find(i => i.id === id)
-  if (!item || state.items.includes(id) || !pay(state, priceOf(state, item))) return false
-  state.items.push(id)
+  const item = (state.stage === 'care' ? CATALOGUE : HOME_ITEMS).find(i => i.id === id)
+  if (!item || owns(state, item) || boxFor(state, item) || !pay(state, priceOf(state, item))) return false
+  state[item.kind ?? 'items'].push(id)
   if (state.goal?.id === id) state.goal = null
   return true
+}
+
+// ---- Dressing up, which is free ----
+
+// What would be worn with this on too: it takes the place of anything in the same slot
+export const tryOn = (state, id) => [...state.wearing.filter(w => w !== id && OUTFITS[w]?.slot !== OUTFITS[id].slot), id]
+
+// Puts something on, or takes it off if it is on. null takes everything off.
+export function wear(state, id) {
+  if (id === null) state.wearing = []
+  else if (!state.outfits.includes(id) || !OUTFITS[id]) return false
+  else state.wearing = state.wearing.includes(id) ? state.wearing.filter(w => w !== id) : tryOn(state, id)
+  return true
+}
+
+// What the cat has on today. A few dates bring a hat of their own, unless a hat has been chosen.
+export function worn(state, today) {
+  const on = state.wearing.filter(id => OUTFITS[id]), hat = festive(today, state.cat?.adopted)
+  return hat === 'none' || on.some(id => OUTFITS[id].slot === 'hat') ? on : [...on, hat]
 }
 
 export const stillNeeded = state => HOME_ITEMS.filter(i => !state.items.includes(i.id)).length

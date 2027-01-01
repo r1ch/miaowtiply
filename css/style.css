@@ -88,6 +88,13 @@ button:focus-visible { outline: 4px solid #F2C14B; outline-offset: 2px; }
 .confetti { position: absolute; inset: 0; pointer-events: none; margin: 0 !important; } .confetti i { position: absolute; top: -20px; width: 12px; height: 18px; border-radius: 3px; background: #F2C14B; animation: fall 2.6s linear 2 both; } .confetti i:nth-child(3n) { background: #E27386; } .confetti i:nth-child(3n+1) { background: #4FB0C6; }
 .invite { width: 100%; max-width: 480px; align-self: center; min-height: 76px; font-size: 23px; } .ready-room { width: min(100%, 440px); border-radius: 20px; overflow: hidden; }
 
+/* The shop, the play room and the dressing room */
+.shop { display: grid; gap: 10px; } .tabs { display: grid; grid-template-columns: repeat(4, auto); gap: 6px; } .tabs .chip { padding: 8px 4px; } .thing .bag { margin: auto; }
+.doors { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .door { min-height: 76px; padding: 8px; border-radius: 16px; background: #fff; border: 2px solid var(--line); display: grid; grid-template-columns: 56px 1fr; align-items: center; gap: 8px; text-align: left; line-height: 1.15; }
+.door svg { width: 56px; height: 48px; } .door small { display: block; color: var(--soft); font-size: 15px; margin-top: 3px; } .door:not(.open) svg { filter: grayscale(1); opacity: .6; } .door.open { border-color: var(--calm); background: #EEF2FB; }
+.fun .room { max-height: 56vh; } .fun .panel { align-items: stretch; }
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; } .pick { min-height: 104px; padding: 8px 4px; border-radius: 16px; background: #fff; border: 3px solid var(--line); display: grid; justify-items: center; align-content: center; gap: 4px; font-size: 15px; line-height: 1.15; } .pick svg { width: 72px; height: 56px; } .pick.on { border-color: var(--go); background: #FFF4F7; }
+
 /* Questions */
 .quiz { height: 100%; display: grid; grid-template-rows: auto 1fr auto; background: var(--paper); }
 .quiz .bar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--night); color: #fff; }
@@ -143,7 +150,7 @@ summary { cursor: pointer; padding: 10px 0; } table { border-collapse: collapse;
 .games { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: min(100%, 640px); } .game { background: #fff; border-radius: 20px; padding: 16px; display: grid; gap: 10px; justify-items: center; align-content: end; } .game svg { height: 120px; }
 
 @media (orientation: landscape) {
-  .place { grid-template: auto 1fr / minmax(0, 1.25fr) minmax(330px, 1fr); } .top { grid-column: 1 / -1; }
+  .fun .room { max-height: none; } .place { grid-template: auto 1fr / minmax(0, 1.25fr) minmax(330px, 1fr); } .top { grid-column: 1 / -1; }
   .room, .slim .room { height: 100%; max-height: none; } .place.slim { grid-template-columns: minmax(0, 1.5fr) minmax(330px, 1fr); }
   .list { grid-template-columns: 1fr; }
   .quiz { grid-template: auto 1fr / 1fr minmax(340px, 46%); } .quiz .bar { grid-column: 1 / -1; }
