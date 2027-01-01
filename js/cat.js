@@ -72,6 +72,10 @@ const ACTS = {
     base: 'reach', len: 3.2, keys: [[0, { happy: 0, pupil: 1, blush: 1, plx: -34, ply: -70, prx: 62, pry: -150, pads: 1, mo: .5, el: 0, er: 0 }], [1.3, { happy: 1, blush: 1, plx: -34, ply: -70, prx: 62, pry: -150, pads: 1, hr: -8 }], [2.7, { base: 'sit' }]], fx: [[.3, 'heart'], [1.4, 'heart']],
     move: (t, p) => { if (t > .2 && t < 2.6) { p.prx += sin(t * 11) * 13; p.hr += sin(t * 5.5) * 5 } }
   },
+  wave: {
+    base: 'sit', len: 2.9, keys: [[0, { prx: 62, pry: -124, pads: 1, mo: .5, blush: 1, hr: -5, pupil: .9 }], [1.1, { prx: 62, pry: -124, pads: 1, happy: 1, blush: 1, hr: -7 }], [2.4, {}]],
+    move: (t, p) => { if (t > .15 && t < 2.35) { p.prx += sin(t * 11) * 14; p.hr += sin(t * 5.5) * 4 } }
+  },
   sneeze: {
     len: 2.4, keys: [[0, { '+hy': -6, ly: -.5, open: .5, mo: .4, ...both(8) }], [.5, { '+hy': -14, ly: -1, open: 0, mo: 1.1, sq: 1.05, ...both(18) }], [1, { '+hy': 22, ly: .9, open: 0, mo: .3, sq: .88, ...both(-30) }], [1.25, { pupil: 1, hr: 6, gx: -.3 }], [2, {}]],
     fx: [[1.02, 'drop'], [1.05, 'drop'], [1.08, 'drop'], [1.12, 'star']]
@@ -270,17 +274,19 @@ export const catPicture = (look, mood = 'awake', wear = 'none') =>
 // svg: an empty <svg> with its viewBox set. It stops by itself when the svg leaves the page.
 // Options: look, wear, rest ('sit', 'loaf', 'curl' or 'peek'), at: { x, y, scale }, onact(name),
 // places: { name: { x, y, scale, rest, act } } it may wander between, and place: where it starts,
+// only: the one list of things it does by itself, wait: seconds before the first, light: fewer frames, for many cats at once,
 // shy (only small, quiet moves) and dozy (purrs in its sleep instead of waking when tapped)
 export function liveCat(svg, options) {
-  const cfg = { look: 'ginger', wear: 'none', rest: 'sit', at: { x: 0, y: 0, scale: 1 }, shy: false, dozy: false, onact() {}, ...options }
+  const cfg = { look: 'ginger', wear: 'none', rest: 'sit', at: { x: 0, y: 0, scale: 1 }, only: null, wait: 3, light: false, shy: false, dozy: false, onact() {}, ...options }
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   svg.innerHTML = `<g data-cat transform="translate(${cfg.at.x} ${cfg.at.y})scale(${cfg.at.scale})"><g data-body></g><g data-toy visibility="hidden"><path data-string fill="none" stroke="#6B5B4B" stroke-width="2.5"/><g data-feather>${FEATHER}</g></g><g data-actor visibility="hidden"></g><g data-fx></g></g>`
   const area = svg.parentNode // touches anywhere near the cat are noticed
   const $ = s => svg.querySelector(s), body = $('[data-body]'), fxLayer = $('[data-fx]'), holder = $('[data-cat]'), actorLayer = $('[data-actor]')
   const pos = still(cfg.rest), vel = {}, KEYS = Object.keys(SIT)
-  let nodes, last, cache, act = null, time = 0, next = 3, blinkAt = 2, purr = 0, petting = 0, stroked = 0, heartIn = 0
+  let nodes, last, cache, act = null, time = 0, next = cfg.wait, blinkAt = 2, purr = 0, petting = 0, stroked = 0, heartIn = 0
   let here = { ...cfg.at }, place = cfg.place ?? null, trip = null, wander = 16, moved = '', near = false
-  let look = null, toy = null, bat = null, frame = 0, before = 0, odd = false, bits = []
+  let look = null, toy = null, bat = null, frame = 0, before = 0, odd = made % 2 > 0, // cats side by side draw on different frames
+     bits = []
 
   function dress() {
     body.innerHTML = markup(coatOf(cfg.look), cfg.wear, pos)
@@ -364,7 +370,8 @@ export function liveCat(svg, options) {
     } else if (petting <= 0 && (next -= dt) < 0) {
       next = 3 + random() * 4
       if (coatOf(cfg.look).twinkle) { puff('star', ...crown(-60, -30)); puff('star', ...crown(64, 40)) }
-      if (cfg.rest === 'curl') puff('zed', ...crown(-20, -46))
+      if (cfg.only) play(pick(cfg.only), true)
+      else if (cfg.rest === 'curl') puff('zed', ...crown(-20, -46))
       else if (cfg.shy) play(pick(['glance', 'tilt', 'slowBlink', 'twitch']), true)
       else if (cfg.rest === 'sit') play(random() < .3 ? 'twitch' : random() < .25 ? pick(['sneeze', 'peekaboo', 'dance', 'butterfly', 'nuzzle']) : pick(coatOf(cfg.look).habits ?? ['glance', 'tilt', 'slowBlink', 'wash']), true)
       else play(pick(['glance', 'tilt', 'slowBlink', 'twitch', 'yawn']), true)
@@ -427,7 +434,7 @@ export function liveCat(svg, options) {
     frame = requestAnimationFrame(tick)
     // a resting cat is drawn on every other frame, to save the battery
     const resting = !trip && !act && !toy && petting <= 0 && !bits.length
-    if (resting && (odd = !odd)) return
+    if ((resting || cfg.light) && (odd = !odd)) return
     const dt = min(.05, (now - before) / 1000); before = now
     if (dt > 0) step(dt)
   }

@@ -180,6 +180,10 @@ function bigThing(id) {
 const things = n => `${n} more ${n === 1 ? 'thing' : 'things'}`
 const house = '<svg viewBox="0 0 60 52" aria-hidden="true"><path d="M30 4L4 27h7v21h38V27h7z" fill="#E2655A"/><path d="M11 27h38v21H11z" fill="#F6D9CF"/><path d="M25 32h10v16H25z" fill="#8F5B34"/></svg>'
 const waiting = count => `<div class="waiting" aria-hidden="true">${CATS.slice(0, count).map(c => catPicture(c.id, 'face')).join('')}</div>`
+// The same cats, waving one after another. Draw the row first, then wake it.
+const WAVERS = CATS.slice(0, 6)
+const wavers = `<div class="wavers" aria-hidden="true">${'<div><svg viewBox="-90 -244 198 254"></svg></div>'.repeat(WAVERS.length)}</div>`
+const wave = () => app.querySelectorAll('.wavers svg').forEach((svg, i) => liveCat(svg, { look: WAVERS[i].id, only: ['wave'], wait: .3 + i * .25, light: true }))
 
 function goalPath() {
   const needed = G.stillNeeded(state), passed = state.stage !== 'home', goal = G.goalNow(state)
@@ -208,13 +212,15 @@ function letter() {
     : have ? [`You have ${have} ${have === 1 ? 'thing' : 'things'} for a cat already. Well done!`, `Get ${things(needed)}, then I will visit to see if your home is ready.`, then]
     : ["I'm coming to see if your home is ready for a cat!", `Get ${needed} things for your home, then I will visit.`, then]
   app.innerHTML = `<div class="moment side letter"><div class="who">${visitor}</div><div><ul class="says"><li><b>Hello! I'm ${VISITOR} from the cat adoption centre.</b></li>${lines.map(l => `<li>${l}</li>`).join('')}</ul>
-    ${waiting(6)}<div class="row">${needed ? '<button class="btn go" data-act="home">Let\'s go!</button>' : `<button class="btn go" data-act="visit">Invite ${VISITOR}</button><button class="btn plain" data-act="home">Later</button>`}</div></div></div>`
+    ${wavers}<div class="row">${needed ? '<button class="btn go" data-act="home">Let\'s go!</button>' : `<button class="btn go" data-act="visit">Invite ${VISITOR}</button><button class="btn plain" data-act="home">Later</button>`}</div></div></div>`
+  wave()
 }
 
 function ready(justBought) {
   app.innerHTML = `<div class="moment side"><div class="ready-room">${room({ items: state.items, justBought, label: 'Your home, ready for a cat' })}</div><div><h1>Your home is ready!</h1>
-    ${waiting(6)}<p>Pass ${VISITOR}'s visit, then choose one of these cats to save up for.</p>
+    ${wavers}<p>Pass ${VISITOR}'s visit, then choose one of these cats to save up for.</p>
     <button class="btn go invite" data-act="visit">Invite ${VISITOR}</button><button class="btn plain" data-act="home">Later</button></div></div>`
+  wave()
 }
 
 function carePanel(now) {
