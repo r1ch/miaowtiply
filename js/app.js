@@ -3,7 +3,7 @@ import { HOME_ITEMS, EXTRAS, CARE, CATS, NAME_IDEAS, NAME_LENGTH, VISIT, TABLES,
 import * as G from './game.js'
 import { createRound } from './round.js'
 import { record, pickRound, pickVisit, isLearned } from './learning.js'
-import { parse } from './facts.js'
+import { parse, activeTables } from './facts.js'
 import { room, catPortrait, itemIcon, visitor, coin, paw } from './art.js'
 import { deviceStore, findId, isBlank } from './save.js'
 import { createSync } from './sync.js'
@@ -377,9 +377,10 @@ function grownups() {
   app.innerHTML = `<div class="moment"><div class="grown"><h1>Settings</h1>
     <p>This device's player ID ends in <b>${device.id.slice(-5)}</b>. Game version <b>${VERSION}</b>.</p>
     <h2>Progress</h2>${progressMap()}${overTime()}
-    <h2>Tables to practise</h2><div class="row">${TABLES.start.map(t => chip('table', t, settings.tables.includes(t))).join('')}</div>
+    <h2>Tables to practise</h2><div class="row">${TABLES.choices.map(t => chip('table', t, settings.tables.includes(t))).join('')}</div>
+    <p>Asking now, multiplying and dividing: <b>${activeTables(state).join(', ')}</b>. Every round mixes them.</p>
     <h2>11s and 12s</h2><div class="row">${[['auto', 'When ready'], ['on', 'On'], ['off', 'Off']].map(([id, l]) => chip('later', id, settings.later === id, l)).join('')}</div>
-    <p>"When ready" adds them once ${TABLES.unlockShare * 100}% of the tables up to 10 are learned. ${state.laterUnlocked ? 'They have been unlocked.' : ''}</p>
+    <p>"When ready" adds them once ${TABLES.unlockShare * 100}% of the 2 to 10 tables are learned. ${state.laterUnlocked ? 'They have been unlocked.' : ''}</p>
     ${otherDevice()}
     <h2>Start the whole game again</h2><p>This removes the cat, the coins and everything learned ${sync.on ? 'for this player, on every device' : 'on this device'}. It cannot be undone.</p>
     <div class="row"><button class="btn plain hold" data-hold="restart">Hold to erase and start again</button></div>

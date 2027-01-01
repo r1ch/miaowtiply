@@ -12,12 +12,12 @@ export function parse(id) {
     : { id, division, a: x, b: y, answer: x * y, family: id }
 }
 
-// Tables 1-10 go up to x10, and meet 11 or 12 only once that table is in play.
+// Tables go from x2 to x10. They meet 1, 11 or 12 only when that table is in play too.
 export function factsFor(tables) {
   const ids = new Set()
   for (const t of tables) {
     for (let n = 1; n <= 12; n++) {
-      if (t <= 10 && n > 10 && !tables.includes(n)) continue
+      if ((n === 1 || (n > 10 && t <= 10)) && !tables.includes(n)) continue
       ids.add(multiply(t, n))
       ids.add(divide(t * n, t))
     }

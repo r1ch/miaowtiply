@@ -32,7 +32,8 @@ for (const { name, text } of fixtures) {
       }
       const storage = own(JSON.stringify(before)), state = deviceStore(storage).load()
       assert.equal(state.version, SCHEMA)
-      for (const key of Object.keys(before).filter(k => !['facts', 'version'].includes(k))) assert.deepEqual(state[key], before[key], key)
+      for (const key of Object.keys(before).filter(k => !['facts', 'version', 'settings'].includes(k))) assert.deepEqual(state[key], before[key], key)
+      assert.deepEqual(state.settings, { ...before.settings, tables: TABLES.start })
       assert.equal(Object.keys(state.facts).length, Object.keys(before.facts).length)
       for (const [id, fact] of Object.entries(before.facts)) for (const key of Object.keys(fact)) assert.deepEqual(state.facts[id][key], fact[key])
       if (before.version < SCHEMA) assert.equal(storage.m.get('miaowtiply-backup:' + ID), JSON.stringify(before))
@@ -50,6 +51,17 @@ test('the first version moves to a player ID, invents nothing, and its old copy 
   assert.ok(Object.values(state.facts).every(f => f.scored === 0 && f.right === 0 && !f.times.length))
   device.save(state)
   assert.equal(deviceStore(storage).id, device.id)
+})
+
+test('the 1s stop being asked, but their history and a grown-up\'s own choice of tables stay', () => {
+  const old = JSON.parse(fixtures.find(f => f.name === 'schema-2.json').text)
+  const ones = Object.keys(old.facts).filter(id => /^1x|\/1$/.test(id))
+  assert.ok(ones.length)
+  const state = upgrade(old)
+  for (const id of ones) assert.deepEqual(state.facts[id], old.facts[id])
+  for (const tables of [[2, 5, 10], [1, 2], [1, 2, 3, 4, 5, 6, 7, 8, 9]]) {
+    assert.deepEqual(upgrade({ ...old, settings: { tables, later: 'on' } }).settings, { tables, later: 'on' })
+  }
 })
 
 test('a migration that fails leaves the save alone and says so', () => {

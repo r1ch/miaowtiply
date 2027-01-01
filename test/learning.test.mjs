@@ -9,16 +9,16 @@ const D = ['2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04']
 const quick = today => ({ right: true, ms: 1500, today })
 const learn = (s, ids) => { for (const id of ids) for (const d of D.slice(0, 3)) record(s, id, quick(d)) }
 
-test('tables to 10 hold 55 multiplications and 100 divisions, none beyond 10 x 10', () => {
+test('the 2 to 10 tables hold 45 multiplications and 81 divisions, with both numbers from 2 to 10', () => {
   const ids = factsFor(TABLES.start)
-  assert.equal(ids.filter(i => !parse(i).division).length, 55)
-  assert.equal(ids.filter(i => parse(i).division).length, 100)
-  assert.ok(ids.every(i => parse(i).a <= 10 && parse(i).b <= 10))
+  assert.equal(ids.filter(i => !parse(i).division).length, 45)
+  assert.equal(ids.filter(i => parse(i).division).length, 81)
+  assert.ok(ids.every(i => [parse(i).a, parse(i).b].every(n => n >= 2 && n <= 10)))
 })
 
 test('with 11 and 12 on, everything to 12 x 12 is there', () => {
   const ids = factsFor([...TABLES.start, 11, 12])
-  assert.equal(ids.length, 78 + 144)
+  assert.equal(ids.length, 66 + 121)
   assert.ok(ids.includes('12x12') && ids.includes('84/7') && ids.includes('84/12'))
 })
 
@@ -46,9 +46,9 @@ test('learned needs three different days, right and under 3 seconds', () => {
 
 test('11s and 12s join by themselves at 80% learned, or by the switch', () => {
   const s = newGame(), ids = factsFor(TABLES.start)
-  learn(s, ids.slice(0, 123))
+  learn(s, ids.slice(0, 100))
   assert.deepEqual(activeTables(s), TABLES.start)
-  learn(s, ids.slice(123, 124))
+  learn(s, ids.slice(100, 101))
   assert.ok(activeTables(s).includes(12))
   s.settings.later = 'off'
   assert.ok(!activeTables(s).includes(12))
@@ -91,6 +91,28 @@ test('the visit asks 12 different practised questions', () => {
   const visit = pickVisit(s)
   assert.equal(new Set(visit.map(q => q.id)).size, 12)
   assert.ok(visit.every(q => s.facts[q.id]))
+})
+
+test('every round mixes all nine tables evenly, with no 1s, 11s or 12s', () => {
+  const uses = {}
+  let asked = 0, divisions = 0
+  for (let game = 0; game < 20; game++) {
+    const s = newGame()
+    // Old history for the 1s, and half the games stuck on one table
+    for (const id of ['1x7', '7/7', '7/1']) record(s, id, { right: false, ms: 9000, today: D[0] })
+    if (game % 2) for (const id of factsFor([7])) record(s, id, { right: false, ms: 9000, today: D[0] })
+    for (let r = 0; r < 20; r++) {
+      const round = pickRound(s, D[r >> 3]), facts = round.map(q => parse(q.id))
+      assert.equal(new Set(round.map(q => q.id)).size, 15)
+      assert.deepEqual([...new Set(facts.flatMap(f => [f.a, f.b]))].sort((a, b) => a - b), TABLES.start)
+      for (const f of facts) { asked++; divisions += f.division; for (const t of new Set([f.a, f.b])) uses[t] = (uses[t] ?? 0) + 1 }
+      round.forEach((q, i) => record(s, q.id, { right: i % 5 !== 0, ms: i % 3 ? 2000 : 5000, today: D[r >> 3] }))
+    }
+    assert.ok(pickVisit(s).every(q => [parse(q.id).a, parse(q.id).b].every(n => TABLES.start.includes(n))))
+  }
+  const counts = Object.values(uses)
+  assert.ok(Math.max(...counts) / Math.min(...counts) < 2, JSON.stringify(uses))
+  assert.ok(divisions / asked > 0.4 && divisions / asked < 0.6, String(divisions / asked))
 })
 
 test('a steady player learns every table', () => {

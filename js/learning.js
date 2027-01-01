@@ -47,8 +47,46 @@ export function shuffle(list, random = Math.random) {
   return out
 }
 
+// Chooses questions so that the tables, and multiplying and dividing, come up evenly.
+// Each time it takes the one whose tables have been used least; equal ones go in list order.
+function chooser(tables) {
+  const chosen = [], families = new Set(), used = {}, kinds = { true: 0, false: 0 }
+  const both = id => { const { a, b } = parse(id); return [a, b] }
+  const times = t => used[t] ?? 0
+  const count = (id, by) => { for (const t of both(id)) used[t] = times(t) + by; kinds[parse(id).division] += by }
+  const cost = id => {
+    const { division } = parse(id)
+    return both(id).reduce((sum, t) => sum + times(t), 0) + 2 * Math.max(0, kinds[division] - kinds[!division])
+  }
+  const add = id => { chosen.push(id); families.add(parse(id).family); count(id, 1) }
+  return {
+    chosen,
+    take(list, upTo) {
+      for (const relaxed of [false, true]) { // avoid 7 x 8 giving away 56 / 7, unless short of questions
+        while (chosen.length < upTo) {
+          const open = list.filter(id => !chosen.includes(id) && (relaxed || !families.has(parse(id).family)))
+          if (!open.length) break
+          add(open.reduce((best, id) => cost(id) < cost(best) ? id : best))
+        }
+      }
+    },
+    // Swaps in a question for any table still left out, in place of one whose tables are all used elsewhere
+    cover(list) {
+      for (const t of tables.filter(t => !times(t))) {
+        const extra = list.find(id => both(id).includes(t))
+        const spare = chosen.findLastIndex(id => { count(id, -1); const ok = both(id).every(times); count(id, 1); return ok })
+        if (!extra || spare < 0) continue
+        count(chosen[spare], -1)
+        chosen.splice(spare, 1)
+        add(extra)
+      }
+    }
+  }
+}
+
 export function pickRound(state, today, random = Math.random) {
-  const ids = shuffle(factsFor(activeTables(state)), random)
+  const tables = activeTables(state)
+  const ids = shuffle(factsFor(tables), random)
   const rec = id => state.facts[id]
   const oldest = (a, b) => rec(a).on.localeCompare(rec(b).on)
 
@@ -59,31 +97,23 @@ export function pickRound(state, today, random = Math.random) {
   const building = started.filter(id => rec(id).lastRight && !creditedToday(id)).sort(oldest)
   const secure = started.filter(id => rec(id).quick) // right and quick last time
   const resting = started.filter(id => rec(id).lastRight && creditedToday(id))
-  // New ones lean towards easier tables, with multiplying and dividing turn about
+  // Between new ones that are equally due, the easier tends to come first
   const weight = new Map(ids.map(id => [id, effort(id) * 0.25 + random()]))
   const fresh = ids.filter(id => !rec(id)).sort((a, b) => weight.get(a) - weight.get(b))
-  const mixed = []
-  const [times, divs] = [fresh.filter(id => !parse(id).division), fresh.filter(id => parse(id).division)]
-  while (times.length || divs.length) { if (times.length) mixed.push(times.shift()); if (divs.length) mixed.push(divs.shift()) }
 
-  const chosen = new Set(), families = new Set()
-  const take = (list, upTo) => {
-    for (const relaxed of [false, true]) { // avoid 7 x 8 giving away 56 / 7, unless short of questions
-      for (const id of list) {
-        if (chosen.size >= upTo) return
-        if (chosen.has(id) || (!relaxed && families.has(parse(id).family))) continue
-        chosen.add(id); families.add(parse(id).family)
-      }
-    }
-  }
-  const room = started.length < ROUND.maxInProgress ? Math.min(ROUND.newPerRound, mixed.length) : 0
-  take([...missed, ...building], ROUND.learning - room)
-  take(mixed, ROUND.learning)
-  take([...missed, ...building], ROUND.learning)
+  const { chosen, take, cover } = chooser(tables)
+  const room = started.length < ROUND.maxInProgress ? Math.min(ROUND.newPerRound, fresh.length) : 0
+  take(missed, ROUND.learning - room)
+  take(building, ROUND.learning - room)
+  take(fresh, ROUND.learning)
+  take(missed, ROUND.learning)
+  take(building, ROUND.learning)
   take([...learned, ...secure, ...resting], ROUND.questions)
-  take([...mixed, ...missed, ...building], ROUND.questions)
+  take(fresh, ROUND.questions)
+  take([...missed, ...building], ROUND.questions)
+  cover([...missed, ...building, ...secure, ...learned, ...resting, ...fresh])
 
-  const order = shuffle([...chosen], random)
+  const order = shuffle(chosen, random)
   // Only possible when grown-ups choose very few tables
   const pool = [...order]
   while (order.length < ROUND.questions && pool.length) order.push(pool[order.length % pool.length])
@@ -92,9 +122,10 @@ export function pickRound(state, today, random = Math.random) {
 
 // The home visit asks only what has been practised, favouring ones answered right before.
 export function pickVisit(state, random = Math.random) {
-  const ids = shuffle(factsFor(activeTables(state)), random)
-  const right = ids.filter(id => state.facts[id]?.everRight)
-  const seen = ids.filter(id => state.facts[id] && !state.facts[id].everRight)
-  const unseen = ids.filter(id => !state.facts[id])
-  return [...right, ...seen, ...unseen].slice(0, VISIT.questions).map(id => question(id, random))
+  const tables = activeTables(state), ids = shuffle(factsFor(tables), random)
+  const { chosen, take } = chooser(tables)
+  take(ids.filter(id => state.facts[id]?.everRight), VISIT.questions)
+  take(ids.filter(id => state.facts[id] && !state.facts[id].everRight), VISIT.questions)
+  take(ids.filter(id => !state.facts[id]), VISIT.questions)
+  return shuffle(chosen, random).map(id => question(id, random))
 }

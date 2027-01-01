@@ -19,7 +19,8 @@ export const LEARNED = { days: 3, underMs: 3000 }
 export const KEEP = { times: 5, slowestMs: 60000, days: 400 }
 
 export const TABLES = {
-  start: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+  choices: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], // what settings offers
+  start: [2, 3, 4, 5, 6, 7, 8, 9, 10],      // what a new game asks
   later: [11, 12],
   unlockShare: 0.8   // 11s and 12s join when this share of the rest is learned
 }

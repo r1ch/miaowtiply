@@ -2,7 +2,7 @@
 import { HOME_ITEMS, VISIT, CARE, EXTRAS, TRUST, TABLES, CATS, NAME_LENGTH } from './config.js'
 
 export const newGame = () => ({
-  version: 2, // the save's shape: see save.js
+  version: 3, // the save's shape: see save.js
   stage: 'home', // home -> choose -> care
   coins: 0,
   items: [],
