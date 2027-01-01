@@ -23,6 +23,8 @@ const ITEMS = {
   food: `<path d="M482 372h62l8 88h-78z" fill="#F2C14B"/><path d="M482 372l-4-14 12 6 11-8 12 8 11-8 12 8 12-6-4 14z" fill="#D99F26"/><ellipse cx="513" cy="420" rx="23" ry="21" fill="#fff"/><path d="M500 420q10-14 22 0l8-7v14l-8-7q-12 14-22 0z" fill="#3F86C6"/>`,
   feather: `<g transform="translate(-92 8)"><path d="M286 568l74-92" stroke="#8F5B34" stroke-width="7" stroke-linecap="round"/><g class="sway"><path d="M360 476q20-4 24 16" fill="none" stroke="#6B5B4B" stroke-width="3"/><path d="M384 490c-20 10-20 32-8 44 14-10 18-28 8-44z" fill="#D0519A"/><path d="M384 490c16 10 22 26 16 40-14-4-22-22-16-40z" fill="#4FB0C6"/></g></g>`
 }
+// The near side of the tray again, in front of a cat standing in it
+const TRAY_FRONT = '<path d="M574.6 516h190.8l-13.4 46H588z" fill="#5FA777"/>'
 const FULL = {
   water: '<ellipse cx="363" cy="547" rx="34" ry="6" fill="#9FD8F2"/>',
   feed: '<path d="M434 547q8-15 18-9 10-11 22 0 16-4 22 9z" fill="#8A5A38"/>'
@@ -41,14 +43,16 @@ const PLACES = {
   bed: { x: 172, y: 520, scale: 1.02, rest: 'curl' },
   post: { x: 464, y: 464, scale: 1.08, act: 'scratch' },
   perch: { x: 400, y: 252, scale: .8, rest: 'loaf' },
-  tree: { x: 685, y: 150, scale: .68, rest: 'loaf' }
+  tree: { x: 685, y: 150, scale: .68, rest: 'loaf' },
+  litter: { x: 668, y: 514, scale: .92, quiet: true, act: 'dig' },   // in the tray
+  tray: { x: 478, y: 528, scale: 1.15, quiet: true, act: 'mess' }    // beside it, for a look
 }
-export const places = items => Object.fromEntries(Object.entries(PLACES).filter(([id]) => id === 'rug' || items.includes(id)))
+export const places = items => Object.fromEntries(Object.entries(PLACES).filter(([id]) => id === 'rug' || items.includes(id === 'tray' ? 'litter' : id)))
 
 // cat: { look, level, lap, shiny } or null. The cat gets a layer of its own, so the room is not redrawn as it moves.
 export function room({ items, justBought, cat, done = {}, label }) {
   const has = id => items.includes(id), hiding = cat?.level === 'hiding', out = cat && !hiding && cat.level !== 'peeking'
-  const drawn = DRAW_ORDER.filter(has).map(id => `<g class="${id === justBought ? 'arrive' : ''}" ${out && !cat.lap && id in PLACES ? `data-act="use" data-id="${id}"` : ''}>${ITEMS[id]}</g>`).join('')
+  const drawn = DRAW_ORDER.filter(has).map(id => `<g class="${id === justBought ? 'arrive' : ''}" ${out && !cat.lap && PLACES[id] && !PLACES[id].quiet ? `data-act="use" data-id="${id}"` : ''}>${ITEMS[id]}</g>`).join('')
   const eye = x => `<circle cx="${x}" cy="374" r="12" fill="${COATS[cat.look].eye}"/><ellipse cx="${x}" cy="374" rx="5" ry="10" fill="#111"/><circle cx="${x - 4}" cy="369" r="3" fill="#fff"/>`
   const inCarrier = hiding ? `<g class="cat" data-act="pet"><rect x="70" y="316" width="136" height="110" rx="18" fill="transparent"/><g class="blink">${eye(119)}${eye(157)}</g></g>` : ''
   const bowls = has('bowls') && !cat?.lap ? (out ? ITEMS.bowls : '') + (done.water ? FULL.water : '') + (done.feed ? FULL.feed : '') : ''
@@ -60,7 +64,7 @@ export function room({ items, justBought, cat, done = {}, label }) {
     <rect x="70" y="90" width="130" height="96" rx="6" fill="#B77B4B"/><rect x="82" y="102" width="106" height="72" fill="#FBF0D9"/><g fill="#E2655A"><circle cx="135" cy="146" r="14"/><circle cx="113" cy="132" r="7"/><circle cx="128" cy="121" r="7"/><circle cx="143" cy="121" r="7"/><circle cx="158" cy="132" r="7"/></g>
     <ellipse cx="400" cy="516" rx="220" ry="50" fill="#7C9CCB"/><ellipse cx="400" cy="516" rx="184" ry="38" fill="none" stroke="#DCE8F7" stroke-width="5" stroke-dasharray="18 12"/>
     ${drawn}${inCarrier}${cat?.lap ? LAP : ''}${cat && !hiding ? '' : bowls}
-  </svg>${cat && !hiding ? `<svg class="over" id="cat" viewBox="0 0 800 600" role="img" aria-label="Your cat"></svg><svg class="over front" viewBox="0 0 800 600" aria-hidden="true">${bowls}${sparkle}</svg>` : ''}`
+  </svg>${cat && !hiding ? `<svg class="over" id="cat" viewBox="0 0 800 600" role="img" aria-label="Your cat"></svg><svg class="over front" viewBox="0 0 800 600" aria-hidden="true">${out && !cat.lap && has('litter') ? TRAY_FRONT : ''}${bowls}${sparkle}</svg>` : ''}`
 }
 
 // Little picture of one item for the shop

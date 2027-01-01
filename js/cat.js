@@ -76,6 +76,27 @@ const ACTS = {
     base: 'sit', len: 2.9, keys: [[0, { prx: 62, pry: -124, pads: 1, mo: .5, blush: 1, hr: -5, pupil: .9 }], [1.1, { prx: 62, pry: -124, pads: 1, happy: 1, blush: 1, hr: -7 }], [2.4, {}]],
     move: (t, p) => { if (t > .15 && t < 2.35) { p.prx += sin(t * 11) * 14; p.hr += sin(t * 5.5) * 4 } }
   },
+  // Caring: food being poured, fresh litter, and a tray that needs doing
+  pour: {
+    base: 'sit', len: 3.6, keys: [[0, { lx: .7, gx: .9, ly: -.7, gy: -.8, pupil: 1, hr: 6, ...both(-8) }], [1.3, { lx: .7, gx: .9, ly: 0, gy: 0, pupil: 1, hr: 9, hx: 8, tongue: .9, ...both(-8) }], [2.2, { lx: .7, gx: .8, ly: .9, gy: .9, pupil: 1, hr: 8, hx: 12, '+hy': 8, tongue: .5 }], [3.3, {}]],
+    move: (t, p) => { if (t > 3.2) return; const s = sin(t * 9); p.ply -= max(0, s) * 18; p.pry -= max(0, -s) * 18; p.bx += s * 2; p.ta += s * 14 }
+  },
+  sniff: {
+    len: 2, keys: [[0, { lx: .5, ly: .9, gy: .8, hx: 14, '+hy': 20, ...both(-6) }], [1.6, {}]], move: (t, p) => { if (t < 1.6) { p.hy += sin(t * 22) * 2; p.mo += max(0, sin(t * 22)) * .12 } }
+  },
+  dig: {
+    base: 'crouch', len: 5.2, keys: [[0, { ly: 1, gy: .9, pupil: .7, '+hy': 14 }], [1.3, { ly: .8, open: 0, happy: .9, '+hy': 8 }], [4, { base: 'sit', happy: 1, blush: 1, '+hy': -4 }], [4.9, { base: 'sit' }]], after: 'rug',
+    fx: Array.from({ length: 12 }, (_, i) => [1.45 + i * .2, 'sand']),
+    move: (t, p) => {
+      if (t < 1.3) { p.hy += sin(t * 22) * 2; return }
+      if (t > 3.9) return
+      const s = sin(t * 15); p.plx = -20 + s * 8; p.prx = 20 + s * 8; p.ply = -8 - max(0, s) * 34; p.pry = -8 - max(0, -s) * 34; p.bx += s * 5; p.ta += s * 16
+    }
+  },
+  mess: {
+    base: 'sit', len: 5.4, keys: [[0, { lx: 1, gx: 1, ly: .8, gy: .7, hx: 22, '+hy': 14 }], [1.1, { lx: .2, gx: 1, gy: .5, hx: -16, '+hy': -10, hr: -12, sq: 1.07, pupil: .05, tongue: 1.1, mo: .4, ...both(30) }], [2.2, { prx: 6, pry: -118, pupil: .3, open: .6, hr: -5, hx: -6, ...both(22) }], [3.3, { prx: 6, pry: -118, gx: 1, gy: .6, open: .6, pupil: .3, hr: -7, hx: -8, ...both(22) }], [4.1, { prx: 6, pry: -118, pupil: .9, hr: 5, hx: -4, ...both(8) }], [5, {}]], after: 'rug',
+    fx: [[.5, 'whiff'], [.9, 'whiff'], [1.5, 'whiff']], move: (t, p) => { if (t < 1.1) p.hy += sin(t * 22) * 2 }
+  },
   sneeze: {
     len: 2.4, keys: [[0, { '+hy': -6, ly: -.5, open: .5, mo: .4, ...both(8) }], [.5, { '+hy': -14, ly: -1, open: 0, mo: 1.1, sq: 1.05, ...both(18) }], [1, { '+hy': 22, ly: .9, open: 0, mo: .3, sq: .88, ...both(-30) }], [1.25, { pupil: 1, hr: 6, gx: -.3 }], [2, {}]],
     fx: [[1.02, 'drop'], [1.05, 'drop'], [1.08, 'drop'], [1.12, 'star']]
@@ -153,6 +174,8 @@ const FX = {
   star: '<path d="M0-12l3.5 8.5 8.5 3.5-8.5 3.5L0 12l-3.5-8.5L-12 0l8.5-3.5z" fill="#FFD25E"/>',
   note: '<path d="M-3 7V-10l11-3V4" fill="none" stroke="#7C6BE0" stroke-width="3"/><g fill="#7C6BE0"><ellipse cx="-6" cy="7" rx="5" ry="4"/><ellipse cx="5" cy="4" rx="5" ry="4"/></g>',
   zed: '<path d="M-7-8H7L-7 8H7" fill="none" stroke="#6F7FC0" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
+  sand: '<circle r="5" fill="#EFE3C6" stroke="#B99F6B" stroke-width="2"/>',
+  whiff: '<path d="M-3 14q-7-7 0-14t0-14M8 12q-6-6 0-12t0-12" fill="none" stroke="#8FAF4E" stroke-width="4" stroke-linecap="round"/>',
   crumb: '<circle r="3.5" fill="#9A6440"/>',
   drop: '<path d="M0-7C6 1 5 6 0 6S-6 1 0-7Z" fill="#6CC3F0"/>'
 }
@@ -273,7 +296,7 @@ export const catPicture = (look, mood = 'awake', wear = 'none') =>
 // ---- A living cat ----
 // svg: an empty <svg> with its viewBox set. It stops by itself when the svg leaves the page.
 // Options: look, wear, rest ('sit', 'loaf', 'curl' or 'peek'), at: { x, y, scale }, onact(name),
-// places: { name: { x, y, scale, rest, act } } it may wander between, and place: where it starts,
+// places: { name: { x, y, scale, rest, act, quiet } } it may wander between (but not to a quiet one), and place: where it starts,
 // only: the one list of things it does by itself, wait: seconds before the first, light: fewer frames, for many cats at once,
 // shy (only small, quiet moves) and dozy (purrs in its sleep instead of waking when tapped)
 export function liveCat(svg, options) {
@@ -284,7 +307,7 @@ export function liveCat(svg, options) {
   const $ = s => svg.querySelector(s), body = $('[data-body]'), fxLayer = $('[data-fx]'), holder = $('[data-cat]'), actorLayer = $('[data-actor]')
   const pos = still(cfg.rest), vel = {}, KEYS = Object.keys(SIT)
   let nodes, last, cache, act = null, time = 0, next = cfg.wait, blinkAt = 2, purr = 0, petting = 0, stroked = 0, heartIn = 0
-  let here = { ...cfg.at }, place = cfg.place ?? null, trip = null, wander = 16, moved = '', near = false
+  let queue = [], here = { ...cfg.at }, place = cfg.place ?? null, trip = null, wander = 16, moved = '', near = false
   let look = null, toy = null, bat = null, frame = 0, before = 0, odd = made % 2 > 0, // cats side by side draw on different frames
      bits = []
 
@@ -305,11 +328,11 @@ export function liveCat(svg, options) {
     for (const [k, y] of [['L', pos.ply], ['R', pos.pry]]) { const up = y < -62; if (up !== last[k]) { last[k] = up; nodes[up ? 'legsFront' : 'legsBack'].append(nodes['leg' + k]) } }
   }
   function puff(kind, x, y) {
-    if (calm || bits.length > 9) return
+    if (calm || bits.length > 13) return
     const el = document.createElementNS('http://www.w3.org/2000/svg', 'g')
     el.innerHTML = FX[kind]; fxLayer.append(el)
-    const falls = kind === 'crumb' || kind === 'drop'
-    bits.push({ el, x, y, t: 0, life: falls ? .7 : kind === 'zed' ? 2.6 : 1.5, vx: (random() - .5) * (falls ? 90 : 46) + (kind === 'zed' ? 16 : 0), vy: falls ? -60 : kind === 'zed' ? -26 : -52, g: falls ? 320 : 0, size: .8 + random() * .5 })
+    const falls = ['crumb', 'drop', 'sand'].includes(kind)
+    bits.push({ el, x, y, t: 0, life: kind === 'sand' ? 1.2 : falls ? .7 : kind === 'zed' ? 2.6 : 1.5, vx: kind === 'sand' ? Math.sign(x) * (30 + random() * 90) : (random() - .5) * (falls ? 90 : 46) + (kind === 'zed' ? 16 : 0), vy: kind === 'sand' ? -190 - random() * 60 : falls ? -60 : kind === 'zed' ? -26 : -52, g: falls ? 320 : 0, size: .8 + random() * .5 })
   }
   // Where the top of the head is now, allowing for a rolled over cat
   const crown = (dx = 0, dy = -48) => { const a = pos.roll * PI / 180, x = pos.hx + dx, y = pos.hy + dy + 40; return [pos.x + x * cos(a) - y * sin(a), pos.y - 40 + x * sin(a) + y * cos(a)] }
@@ -357,13 +380,15 @@ export function liveCat(svg, options) {
       here = { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e - (trip.leap ? sin(k * PI) * 70 : abs(sin(time * 15)) * 7), scale: from.scale + (to.scale - from.scale) * e }
       if (k === 1) { here = { ...to }; cfg.rest = to.rest ?? 'sit'; const then = trip.then ?? to.act; trip = null; next = 2; if (then) play(then, true) }
     } else if (cfg.places && !toy && !act && petting <= 0 && !down && (wander -= dt) < 0) {
-      const names = Object.keys(cfg.places).filter(k => k !== place)
+      const names = Object.keys(cfg.places).filter(k => k !== place && !cfg.places[k].quiet)
       if (names.length) go(pick(names))
     }
     if (trip) { /* busy */ } else if (act) {
       const was = act.t; act.t += dt
-      for (const [at, kind] of act.fx ?? []) if (was <= at && act.t > at) { const low = kind === 'crumb' || kind === 'drop'; puff(kind, ...crown(low ? (random() - .5) * 40 : (random() - .5) * 90, low ? 34 : -50)) }
-      if (act.t >= act.len) { act = null; actorLayer.setAttribute('visibility', 'hidden'); next = 2 + random() * 3 }
+      for (const [at, kind] of act.fx ?? []) if (was <= at && act.t > at) { if (kind === 'sand') { for (const side of [-1, 1]) puff(kind, side * (46 + random() * 18), -16); continue }
+        if (kind === 'whiff') { puff(kind, 74 + random() * 20, -40); continue }
+        const low = kind === 'crumb' || kind === 'drop'; puff(kind, ...crown(low ? (random() - .5) * 40 : (random() - .5) * 90, low ? 34 : -50)) }
+      if (act.t >= act.len) { const { after } = act; act = null; actorLayer.setAttribute('visibility', 'hidden'); next = 2 + random() * 3; if (queue.length) play([...queue], true); else if (after && place !== after) go(after) }
     } else if (toy) {
       if (bat) { bat.t += dt; if (bat.t > .5) bat = null }
       else if ((next -= dt) < 0) { next = .25 + random() * .6; if (toy.y < -120 && random() < .22) play('pounce'); else bat = { t: 0, side: toy.x < pos.hx ? -1 : 1 } }
@@ -420,7 +445,7 @@ export function liveCat(svg, options) {
   function go(name, then) {
     const to = cfg.places?.[name]; if (!to) return false
     if (toy) setToy(false)
-    act = null; petting = 0; actorLayer.setAttribute('visibility', 'hidden'); wander = 14 + random() * 14
+    act = null; queue = []; petting = 0; actorLayer.setAttribute('visibility', 'hidden'); wander = 14 + random() * 14
     if (name === place && !trip) { cfg.rest = to.rest ?? 'sit'; if (then ?? to.act) play(then ?? to.act, true); return true }
     place = name
     if (calm) { here = { ...to }; cfg.rest = to.rest ?? 'sit'; Object.assign(pos, POSES[cfg.rest]); draw(); stand(); return true }
@@ -438,7 +463,10 @@ export function liveCat(svg, options) {
     const dt = min(.05, (now - before) / 1000); before = now
     if (dt > 0) step(dt)
   }
+  // A list of names is played one after another
   function play(name, quiet) {
+    queue = Array.isArray(name) ? name.slice(1) : []
+    if (Array.isArray(name)) name = name[0]
     if (!ACTS[name]) return
     if (calm) { if (quiet) return; const k = ACTS[name].keys.at(-2)?.[1] ?? {}; Object.assign(pos, POSES[k.base ?? ACTS[name].base ?? 'sit'], Object.fromEntries(Object.entries(k).filter(([p]) => p in SIT))); draw(); clearTimeout(play.t); play.t = setTimeout(() => { Object.assign(pos, POSES[cfg.rest]); draw() }, 1500); return }
     act = { ...ACTS[name], name, t: 0 }; petting = 0; actorLayer.setAttribute('visibility', 'hidden')
