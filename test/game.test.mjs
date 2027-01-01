@@ -159,7 +159,7 @@ test('trust goes up once per full day and never down', () => {
   assert.equal(s.cat.trust, 1)
   care(s, day(40))
   assert.equal(s.cat.trust, 2)
-  assert.deepEqual([0, 1, 2, 4, 7, 99].map(t => G.trustLevel(t).id), ['hiding', 'peeking', 'out', 'purring', 'lap', 'lap'])
+  assert.deepEqual([0, 1, 3, 4, 7, 99].map(trust => G.trustLevel({ trust, out: true }).id), ['out', 'out', 'out', 'purring', 'lap', 'lap'])
 })
 
 test('after missed days one meal fixes hunger, with no backlog', () => {
@@ -191,6 +191,19 @@ test('extras and grooming', () => {
   assert.equal(G.groom(s, day(1)), false)
   assert.equal(s.coins, 0)
   assert.equal(G.catToday(s, day(3)).shiny, false)
+})
+
+test('a new cat peeks out, then a first meal or stroke brings it out the same day', () => {
+  for (const meet of [s => G.doJob(s, 'feed', T), s => G.comeOut(s, 'stroke')]) {
+    const s = approved(3000); G.adopt(s, 'ginger', 'Moon', T)
+    const { coins } = s
+    assert.equal(G.catToday(s, T).level.id, 'peeking')
+    G.doJob(s, 'water', T); G.comeOut(s, 'boop')
+    assert.equal(G.trustLevel(s.cat).id, 'peeking')
+    assert.ok(meet(s))
+    assert.deepEqual([G.trustLevel(s.cat).id, s.cat.trust, s.coins], ['out', 0, coins])
+    assert.equal(G.comeOut(s, 'stroke'), false)
+  }
 })
 
 test('race keeps the best time', () => {

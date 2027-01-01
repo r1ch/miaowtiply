@@ -4,7 +4,7 @@
 // `migrations` and adding a fixture in test/fixtures. See CLAUDE.md.
 import { newGame } from './game.js'
 
-export const SCHEMA = 6
+export const SCHEMA = 7
 
 // Each step takes a save from that schema to the next one, and keeps any field it does not know.
 const migrations = {
@@ -29,7 +29,9 @@ const migrations = {
   5: s => ({
     toys: s.items.includes('feather') ? ['feather'] : [], outfits: [], wearing: [], boxes: [],
     ...s, version: 6, items: s.items.filter(i => i !== 'feather')
-  })
+  }),
+  // A new cat comes out after its first meal or stroke, not after days of care. Any cat already home is out.
+  6: s => ({ ...s, version: 7, cat: s.cat && { ...s.cat, out: true } })
 }
 
 export class SaveProblem extends Error {

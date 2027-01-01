@@ -34,7 +34,7 @@ for (const { name, text } of fixtures) {
     test(`${name} upgrades with everything kept${withCat ? ', with a cat and unknown fields' : ''}`, () => {
       const before = JSON.parse(text)
       if (withCat) {
-        if (!before.cat) { before.stage = 'choose'; before.coins += 2500; assert.ok(adopt(before, 'grey', 'Moon', '2027-01-01')); if (before.version < 5) asBefore5(before.cat) }
+        if (!before.cat) { before.stage = 'choose'; before.coins += 2500; assert.ok(adopt(before, 'grey', 'Moon', '2027-01-01')); if (before.version < 7) delete before.cat.out; if (before.version < 5) asBefore5(before.cat) }
         before.fromTheFuture = { a: 1 }
         before.facts['2x3'].note = 'kept'
       }
@@ -44,7 +44,7 @@ for (const { name, text } of fixtures) {
       const moved = before.version < 6 ? ['feather'] : [] // it is a toy now
       assert.deepEqual(state.items, before.items.filter(i => !moved.includes(i)))
       if (before.version < 6) assert.deepEqual([state.toys, state.outfits, state.wearing, state.boxes], [before.items.filter(i => moved.includes(i)), [], [], []])
-      assert.deepEqual(state.cat, before.version < 5 ? withBags(before.cat) : before.cat)
+      assert.deepEqual(state.cat, before.version < 7 && before.cat ? { ...before.version < 5 ? withBags(before.cat) : before.cat, out: true } : before.cat)
       assert.deepEqual(state.settings, { ...before.settings, tables: TABLES.start })
       assert.equal(Object.keys(state.facts).length, Object.keys(before.facts).length)
       for (const [id, fact] of Object.entries(before.facts)) for (const key of Object.keys(fact)) assert.deepEqual(state.facts[id][key], fact[key])
@@ -85,7 +85,12 @@ test('a cat already adopted, and things bought at the old prices, stay at no cos
   const old = { ...JSON.parse(fixtures.find(f => f.name === 'schema-3.json').text), coins: 35 }
   old.items.push('feather', 'perch', 'tree')
   const now = upgrade(old)
-  assert.deepEqual([now.cat, [...now.items.slice(0, -2), ...now.toys, ...now.items.slice(-2)], now.coins, now.goal, now.stage], [withBags(old.cat), old.items, 35, null, 'care'])
+  assert.deepEqual([now.cat, [...now.items.slice(0, -2), ...now.toys, ...now.items.slice(-2)], now.coins, now.goal, now.stage], [{ ...withBags(old.cat), out: true }, old.items, 35, null, 'care'])
+})
+
+test('a cat still hiding comes out, with its trust as it was', () => {
+  const old = JSON.parse(fixtures.find(f => f.name === 'schema-6.json').text)
+  for (const trust of [0, 1, 5]) assert.deepEqual(upgrade({ ...old, cat: { ...old.cat, trust } }).cat, { ...old.cat, trust, out: true })
 })
 
 test('moving to bags keeps every meal, gives litter, and never asks for a job twice in a day', () => {

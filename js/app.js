@@ -156,8 +156,14 @@ function disco(scene) {
   pet?.go(pet.place === 'tray' || pet.place === 'litter' ? 'rug' : pet.place, ['dance', 'somersault', 'dance'])
   say('Disco time!')
 }
-const speak = (did, level) => SAYS[did] && say(SAYS[did](level).replace('{cat}', state.cat.name))
-const roaming = level => !['hiding', 'peeking'].includes(level)
+function speak(did, level) {
+  if (show === place && G.comeOut(state, did)) {
+    save(); place(); pet.play('hello', true)
+    return say(G.trustLevel(state.cat).text.replace('{cat}', state.cat.name))
+  }
+  return SAYS[did] && say(SAYS[did](level).replace('{cat}', state.cat.name))
+}
+const roaming = level => level !== 'peeking'
 // A cat in place of a still picture on the other screens
 const animate = (box, look, act, wear = []) => { box.innerHTML = '<svg viewBox="-160 -345 320 365"></svg>'; liveCat(box.firstChild, { look, wear }).play(act) }
 
@@ -190,7 +196,7 @@ const left = cost => `You will have ${num(state.coins - cost)} ${state.coins - c
 function bigThing(id) {
   const item = G.CATALOGUE.find(i => i.id === id), cost = G.priceOf(state, item), box = G.boxFor(state, item), can = !box && state.coins >= cost, saving = state.goal?.id === id
   const about = box ? `${needs(box)}.` : item.opens ? `Lets you have more than one ${item.opens === 'toys' ? 'toy' : 'outfit'}, and opens the ${item.room.toLowerCase()}!` : ''
-  const shy = item.kind === 'items' || roaming(G.trustLevel(state.cat.trust).id) ? '' : `<p>${shyCat()}</p>`
+  const shy = item.kind === 'items' || roaming(G.trustLevel(state.cat).id) ? '' : `<p>${shyCat()}</p>`
   app.innerHTML = `<div class="moment side"><div class="hero thing-pic">${item.kind === 'outfits' ? catPicture(state.cat.look, 'awake', G.tryOn(state, id)) : icon(item)}</div><div><h1>${item.name}</h1><div class="big">${price(cost)}</div>
     ${about ? `<p>${about}</p>` : ''}${shy}${box ? `<button class="btn go" data-act="big" data-id="${box.id}">See the ${box.name.toLowerCase()}</button>` : ''}
     ${can ? `<p>${left(cost)}</p>` : state.coins < cost ? `<div class="progress">${bar({ have: state.coins, price: cost })}</div>` : ''}
@@ -305,7 +311,7 @@ function treats(now) {
 const known = (ids, names) => ids.filter(id => names[id]) // a newer version may have added some
 const boxed = id => state.boxes.includes(id)
 const toyAtHome = () => state.cat && !boxed('toybox') && known(state.toys, TOYS)[0] // before there is a play room for it
-const shyCat = () => `${esc(state.cat.name)} is still shy, and will come out after a few days of care.`
+const shyCat = () => `${esc(state.cat.name)} is still shy. Try a meal or a stroke, and out comes your cat!`
 
 // The way in to each room, or a look at the box that opens it
 function doors() {
@@ -363,7 +369,7 @@ function byHand() {
 const redraw = () => { app.querySelector('.panel').innerHTML = byHand() }
 
 const SAYS = { stroke: level => PET[level], boop: () => 'Boop!', tummy: () => '{cat} loves a tummy rub.', knead: () => 'Purrrrrr.', meow: () => 'Miaow!', wake: () => 'Hello, {cat}!', megasneeze: () => 'Aaa... aaa... TISHOO!', eek: () => 'Eek! Who touched that tail?', melt: () => '{cat} has melted.', mouse: () => 'Squeak!', bow: () => 'Ta-da!', magic: () => 'Magic!', caught: () => 'Got it!', inbox: () => 'If it fits, {cat} sits.', tunnel: () => 'Whoosh!', tangled: () => 'Oops! All tangled up.', kiss: () => 'Mwah!' }
-const PET = { hiding: 'Two eyes blink at you.', peeking: '{cat} sniffs your hand.', out: '{cat} rubs against your leg.', purring: 'Purrrrrr.', lap: 'Purrrrrr. {cat} is very happy.' }
+const PET = { peeking: '{cat} sniffs your hand.', out: '{cat} rubs against your leg.', purring: 'Purrrrrr.', lap: 'Purrrrrr. {cat} is very happy.' }
 
 // ---- Questions ----
 
@@ -676,7 +682,7 @@ const acts = {
     save(); go(place); say(`Welcome home, ${state.cat.name}!`)
   },
   job: id => {
-    const before = G.trustLevel(state.cat.trust).id, hungry = G.catToday(state, today()).hungry
+    const before = G.trustLevel(state.cat).id, hungry = G.catToday(state, today()).hungry
     const result = G.doJob(state, id, today())
     if (!result) return
     hands = null
@@ -684,7 +690,7 @@ const acts = {
     if (id === 'litter') pet?.go('litter')
     else if (id === 'feed') pet?.go('rug', ['pour', 'eat'])
     else pet?.play('drink', true)
-    const level = G.trustLevel(state.cat.trust)
+    const level = G.trustLevel(state.cat)
     if (level.id !== before) say(level.text.replace('{cat}', state.cat.name))
     else if (result.trusted) say(`${state.cat.name} trusts you a little more today.`)
     else if (id === 'feed' && hungry) say(`${state.cat.name} feels much better.`)
@@ -708,7 +714,7 @@ const acts = {
   vet: () => { if (G.vet(state, today())) { save(); place(); say(`All healthy! Well done, ${state.cat.name}.`) } },
   groom: () => { if (!G.groom(state, today())) return say('Play a round to earn more coins.'); save(); place(); pet?.go('rug', 'brush'); say(`${state.cat.name} looks wonderful.`) },
   pet: () => {
-    say(PET[G.trustLevel(state.cat.trust).id].replace('{cat}', state.cat.name))
+    say(PET[G.trustLevel(state.cat).id].replace('{cat}', state.cat.name))
   },
   use: id => pet?.go(id),
   sky: (_, e) => {
@@ -728,11 +734,11 @@ const acts = {
   bow: () => pet?.play('bow'),
   tab: id => { tab = id; app.querySelector('.shop').innerHTML = shelves(G.catToday(state, today())) },
   shop: id => { tab = id; acts.home(); app.querySelector('.shop')?.scrollIntoView() },
-  room: id => roaming(G.trustLevel(state.cat.trust).id) ? go(ROOMS[id]) : say(`${state.cat.name} is still shy, and will come out after a few days of care.`),
+  room: id => roaming(G.trustLevel(state.cat).id) ? go(ROOMS[id]) : say(`${state.cat.name} is still shy. Try a meal or a stroke first!`),
   // Starts a toy, or puts it away if it is out
   toy: id => {
     if (!pet) return
-    if (show === place && !offLap && G.trustLevel(state.cat.trust).id === 'lap') { offLap = true; place() }
+    if (show === place && !offLap && G.trustLevel(state.cat).id === 'lap') { offLap = true; place() }
     const stop = pet.playing === id
     pet.toy(stop ? false : id)
     app.querySelectorAll('.pick').forEach(b => { const on = !stop && b.dataset.id === id; b.classList.toggle('on', on); b.ariaPressed = on })
@@ -773,7 +779,7 @@ const acts = {
 }
 // Straight to the new thing, in its room if that is open
 function bought({ id, kind, opens, name, room }) {
-  const out = roaming(G.trustLevel(state.cat.trust).id), into = opens ?? kind
+  const out = roaming(G.trustLevel(state.cat).id), into = opens ?? kind
   if (out && boxed(BOXES.find(b => b.opens === into).id)) go(ROOMS[into])
   else go(() => { show = place; place(id) })
   if (opens) say(`The ${room.toLowerCase()} is open!`)

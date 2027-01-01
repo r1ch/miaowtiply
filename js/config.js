@@ -72,11 +72,12 @@ export const OUTFIT_PRICES = {
   jumper: 1500, tutu: 2500, cape: 4000
 }
 
+// A cat that has just come home stays in its carrier until the first of any of these
+export const ARRIVING = { id: 'peeking', until: ['feed', 'stroke'], text: '{cat} is peeking out. Try a meal or a stroke!' }
+
 // Trust = number of days with food, water and a clean tray. It never goes down.
 export const TRUST = [
-  { at: 0, id: 'hiding', text: '{cat} is hiding in the carrier. New cats often do.' },
-  { at: 1, id: 'peeking', text: '{cat} is peeking out to look at you.' },
-  { at: 2, id: 'out', text: '{cat} has come out to explore.' },
+  { at: 0, id: 'out', text: '{cat} has come out to explore.' },
   { at: 4, id: 'purring', text: '{cat} purrs when you come in.' },
   { at: 7, id: 'lap', text: '{cat} trusts you enough to sit on your lap.' }
 ]

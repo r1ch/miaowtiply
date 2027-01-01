@@ -1,9 +1,9 @@
 // The rules of the home, the visit and the cat. Each action changes the state and says if it worked.
-import { HOME_ITEMS, VISIT, CARE, SUPPLIES, CLUMPS, EXTRAS, BOXES, TOY_PRICES, OUTFIT_PRICES, TRUST, TABLES, CATS, NAME_LENGTH } from './config.js'
+import { HOME_ITEMS, VISIT, CARE, SUPPLIES, CLUMPS, EXTRAS, BOXES, TOY_PRICES, OUTFIT_PRICES, ARRIVING, TRUST, TABLES, CATS, NAME_LENGTH } from './config.js'
 import { OUTFITS, TOYS, festive } from './coats.js'
 
 export const newGame = () => ({
-  version: 6, // the save's shape: see save.js
+  version: 7, // the save's shape: see save.js
   stage: 'home', // home -> choose -> care
   met: false, // has the visitor's first letter been shown?
   coins: 0,
@@ -122,7 +122,7 @@ export function adopt(state, look, name, today) {
   if (state.stage !== 'choose' || !name || !chosen || !pay(state, priceOf(state, chosen))) return false
   state.goal = null
   state.cat = {
-    look, name, adopted: today, trust: 0, supplies: { food: [firstBag()], litter: [firstBag()] },
+    look, name, adopted: today, out: false, trust: 0, supplies: { food: [firstBag()], litter: [firstBag()] },
     fed: null, watered: null, cleaned: null, caredFor: null, scoop: null, // scoop: { day, left } once scooping has begun
     vetDue: addDays(today, CARE.vet.everyDays), groomed: null
   }
@@ -181,6 +181,7 @@ export function doJob(state, job, today) {
   if (job === 'litter' && clumpsLeft(state, today)) return false
   if (NEEDS[job] && !useOne(state, NEEDS[job])) return false
   cat[field] = today
+  comeOut(state, job)
   const complete = Object.values(JOBS).every(f => cat[f] === today)
   if (!complete || cat.caredFor === today) return { trusted: false }
   cat.caredFor = today
@@ -203,7 +204,13 @@ export function groom(state, today) {
 }
 const isShiny = (cat, today) => !!cat.groomed && daysBetween(cat.groomed, today) < CARE.groom.shinyDays
 
-export const trustLevel = trust => TRUST.findLast(t => trust >= t.at)
+export const trustLevel = cat => cat.out === false ? ARRIVING : TRUST.findLast(t => cat.trust >= t.at)
+
+// A new cat leaves its carrier after its first meal or stroke. True if this was the one.
+export function comeOut({ cat }, did) {
+  if (!cat || cat.out !== false || !ARRIVING.until.includes(did)) return false
+  return cat.out = true
+}
 
 export function catToday(state, today) {
   const { cat } = state
@@ -213,7 +220,7 @@ export function catToday(state, today) {
     allDone: cat.caredFor === today,
     // Hungry only after a whole missed day. One meal puts it right, and nothing else changes.
     hungry: daysBetween(cat.fed ?? cat.adopted, today) > 1,
-    level: trustLevel(cat.trust),
+    level: trustLevel(cat),
     shiny: isShiny(cat, today),
     vetIn,
     vet: vetIn <= 0 ? 'due' : vetIn <= CARE.vet.remindDays ? 'soon' : null
