@@ -8,6 +8,12 @@ const usable = s => s?.version === 1 && Number.isFinite(s.coins) && Array.isArra
   ['home', 'choose', 'care'].includes(s.stage) && typeof s.facts === 'object' && Array.isArray(s.settings?.tables) &&
   (s.stage !== 'care' || !!s.cat)
 
+// Fills in whatever an older save did not record. Nothing is guessed: counts start at zero from here.
+export function upToDate(state) {
+  const facts = Object.fromEntries(Object.entries(state.facts).map(([id, f]) => [id, { scored: 0, right: 0, times: [], ...f }]))
+  return { ...newGame(), ...state, facts }
+}
+
 export function deviceStore(storage = globalThis.localStorage) {
   return {
     async load() {
@@ -15,7 +21,7 @@ export function deviceStore(storage = globalThis.localStorage) {
       if (!text) return newGame()
       try {
         const state = JSON.parse(text)
-        if (usable(state)) return { ...newGame(), ...state }
+        if (usable(state)) return upToDate(state)
       } catch { /* fall through */ }
       storage.setItem(KEY + '-unreadable', text) // never throw progress away
       return newGame()

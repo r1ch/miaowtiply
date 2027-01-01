@@ -1,20 +1,36 @@
 // What the player knows, and which questions to ask next.
-import { ROUND, LEARNED, TABLES, VISIT } from './config.js'
+import { ROUND, LEARNED, TABLES, VISIT, KEEP } from './config.js'
 import { factsFor, activeTables, effort, parse, question } from './facts.js'
 
 export const isLearned = record => (record?.days.length ?? 0) >= LEARNED.days
 
 // Only a first try counts towards learning. Times are kept silent in the game.
+// seen: every time asked. scored and right: asked and right since those were first counted,
+// which is later than seen for the earliest saves. times: the latest right answers, in ms.
 export function record(state, id, { right, ms, today }) {
-  const r = state.facts[id] ??= { days: [], seen: 0, everRight: false, lastRight: false, quick: false, on: today }
+  const r = state.facts[id] ??= { days: [], seen: 0, scored: 0, right: 0, times: [], everRight: false, lastRight: false, quick: false, on: today }
   r.seen++
+  r.scored++
+  if (right) {
+    r.right++
+    r.times = [...r.times, Math.min(Math.round(ms), KEEP.slowestMs)].slice(-KEEP.times)
+  }
   r.lastRight = right
   r.quick = right && ms < LEARNED.underMs
   r.everRight ||= right
   r.on = today
   if (r.quick && !isLearned(r) && !r.days.includes(today)) r.days.push(today)
+  countToday(state, right, today)
   if (!state.laterUnlocked && learnedShare(state, TABLES.start) >= TABLES.unlockShare) state.laterUnlocked = true
   return r
+}
+
+// daily: { '2027-01-31': [asked, right] }, the latest days only
+function countToday(state, right, today) {
+  const [asked, good] = state.daily[today] ?? [0, 0]
+  state.daily[today] = [asked + 1, good + (right ? 1 : 0)]
+  const days = Object.keys(state.daily).sort()
+  for (const old of days.slice(0, Math.max(0, days.length - KEEP.days))) delete state.daily[old]
 }
 
 export function learnedShare(state, tables) {

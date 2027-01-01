@@ -30,6 +30,9 @@ A question counts as **learned** when it is right first time in under 3 seconds 
 
     npm test
     npm start     # http://localhost:8123/
+    npm run stamp # after changing any js or css, before pushing
+
+The stamp puts a version on every script, because the site's cache holds on to them for hours and an old one must never run beside a new one.
 
 ## Saving
 

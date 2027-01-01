@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test test/*.test.mjs aws/test/*.test.mjs",
+    "stamp": "node tools/stamp.mjs",
     "start": "python3 -m http.server 8123"
   }
 }

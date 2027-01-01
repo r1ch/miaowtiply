@@ -12,6 +12,9 @@ export const ROUND = {
 
 export const LEARNED = { days: 3, underMs: 3000 }
 
+// How much history a saved game holds, so it never grows without end
+export const KEEP = { times: 5, slowestMs: 60000, days: 400 }
+
 export const TABLES = {
   start: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
   later: [11, 12],

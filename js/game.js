@@ -7,6 +7,7 @@ export const newGame = () => ({
   coins: 0,
   items: [],
   facts: {},
+  daily: {},
   laterUnlocked: false,
   bestRaceMs: null,
   settings: { tables: [...TABLES.start], later: 'auto' },
