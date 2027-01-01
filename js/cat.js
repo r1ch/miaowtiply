@@ -7,6 +7,7 @@ import { FLAP, GLASS, TOY_ART, TOY_FRONT } from './art.js'
 const { sin, cos, PI, max, min, abs, random } = Math
 const n = v => Math.round(v * 10) / 10
 const clamp = (v, a, b) => max(a, min(b, v))
+const lerp = (a, b, k) => a + (b - a) * k
 const pick = list => list[random() * list.length | 0]
 
 // ---- Poses. Feet stand on y = 0, and up is negative. ----
@@ -80,7 +81,7 @@ const ACTS = {
     fx: Array.from({ length: 22 }, (_, i) => [.5 + i * .16, 'magic']), move: (t, p) => { if (t > .4 && t < 4.1) { p.plx += sin(t * 7) * 9; p.prx += sin(t * 7) * 9; p.hr += sin(t * 3.5) * 7 } }
   },
   somersault: {
-    base: 'sit', len: 2.3, keys: [[0, { sq: .8, pupil: 1 }], [.3, { y: -135, roll: 360, sq: 1, happy: 1, plx: -34, ply: -50, prx: 34, pry: -50 }], [.85, { roll: 360, sq: .8, happy: 1 }], [1.15, { roll: 360, happy: 1, plx: -62, ply: -120, prx: 62, pry: -120, pads: 1, blush: 1 }], [2, { roll: 360 }]],
+    base: 'sit', len: 2.3, keys: [[0, { sq: .8, pupil: 1 }], [.3, { y: -150, sq: 1.08, pupil: 1, plx: -34, ply: -50, prx: 34, pry: -50 }], [.42, { y: -135, roll: 360, sq: 1, happy: 1, plx: -34, ply: -50, prx: 34, pry: -50 }], [.92, { roll: 360, sq: .8, happy: 1 }], [1.2, { roll: 360, happy: 1, plx: -62, ply: -120, prx: 62, pry: -120, pads: 1, blush: 1 }], [2, { roll: 360 }]],
     fx: [[1.1, 'star'], [1.15, 'star'], [1.25, 'heart']]
   },
   kiss: {
@@ -312,32 +313,45 @@ const ACTOR = {
 const FEATHER = '<path d="M0 0C-20 8-26 30-15 48C-2 40 8 20 0 0Z" fill="#E0559F"/><path d="M0 0C18 8 27 26 20 44C4 38-4 20 0 0Z" fill="#4FB0C6"/><path d="M0 0C-5 16-3 36 2 54C10 38 10 16 0 0Z" fill="#FFD25E"/><circle r="5" fill="#6B5B4B"/>'
 
 let end = [0, 0, 0]
-function tailPath(p, from = 0) {
-  const parts = 10, pts = []
+// wide: 1 for a tail seen from the side, 0 for one pointing straight towards or away from you
+function tailPoints(p, wide = 1) {
+  const parts = 10, pts = [], tip = p.roll * PI / 180, level = cos(tip) > .25 && p.roll < 180
   let x = p.tx, y = p.ty
   for (let i = 0; i <= parts; i++) {
-    pts.push([x, y])
-    const a = (p.ta + p.tc * i / parts + p.sway * sin(p.beat - i * .45) * i / parts) * PI / 180, step = 12.5 * p.tl
-    x += cos(a) * step; y += sin(a) * step
+    pts.push([x, level ? min(y, (-9 - p.y + 40 - x * sin(tip)) / cos(tip) - 40) : y]) // it lies along the floor, never through it
+    const sway = p.sway * sin(p.beat - i * .45) * i / parts, a = (p.ta + p.tc * i / parts + sway) * PI / 180, step = 12.5 * p.tl
+    x += (cos(a) * wide + sin(sway * PI / 90) * (1 - wide)) * step; y += sin(a) * step
   }
-  end = [x, y, (p.ta + p.tc + p.sway * sin(p.beat - 4.5)) ] // the very tip, for anything that sits there
+  return pts
+}
+function tailPath(pts, from = 0) {
+  const [[x0, y0], [x1, y1]] = pts.slice(-2)
+  end = [x1, y1, Math.atan2(y1 - y0, x1 - x0) * 180 / PI] // the very tip, for anything that sits there
   const q = pts.slice(from)
   let d = `M${n(q[0][0])} ${n(q[0][1])}`
   for (let i = 1; i < q.length - 1; i++) d += `Q${n(q[i][0])} ${n(q[i][1])} ${n((q[i][0] + q[i + 1][0]) / 2)} ${n((q[i][1] + q[i + 1][1]) / 2)}`
   return d + `L${n(q.at(-1)[0])} ${n(q.at(-1)[1])}`
 }
+const standingTail = (p, side) => tailPoints({ ...p, tx: -62 * side, ty: -80, ta: -158, tc: 84, tl: .95 }, side)
 function leg(p, side) {
-  const x = side < 0 ? p.plx : p.prx, y = (side < 0 ? p.ply : p.pry) - 10
-  const sx = p.bx + side * p.sw * .5, sy = -p.bh * .55, kx = (sx + x) / 2 + side * (y < sy ? 16 : 3), ky = (sy + y) / 2 + (y < sy ? 14 : 0)
+  const x = lerp(side < 0 ? p.plx : p.prx, side * 17, p.up), y = lerp(side < 0 ? p.ply : p.pry, 0, p.up) - 10
+  const sx = lerp(p.bx + side * p.sw * .5, side * 17, p.up), sy = lerp(-p.bh * .55, -60, p.up), kx = (sx + x) / 2 + side * (y < sy ? 16 : 3), ky = (sy + y) / 2 + (y < sy ? 14 : 0)
   const q = (t, a, b, c) => n((1 - t) ** 2 * a + 2 * t * (1 - t) * b + t * t * c)
   // the outline starts part way down, so the top of the leg melts into the chest
   const t = .45, mx = kx + (x - kx) * t, my = ky + (y - ky) * t
   return { fur: `M${n(sx)} ${n(sy)}Q${n(kx)} ${n(ky)} ${n(x)} ${n(y)}`, line: `M${q(t, sx, kx, x)} ${q(t, sy, ky, y)}Q${n(mx)} ${n(my)} ${n(x)} ${n(y)}`, x, y }
 }
 
-// ---- Side-on, for walking, jumping, climbing, scratching and eating ----
-// p.side goes from 0 (facing you) to 1 (side-on), p.dir is 1 for right and -1 for left.
-const SIDE = 'M-50-97C-22-104 16-98 42-102C72-102 76-52 48-40C20-31-20-35-48-32C-82-32-84-92-50-97Z'
+// ---- On all fours, for walking, turning, jumping, climbing, scratching and eating ----
+// p.up goes from 0 (sitting) to 1 (standing). p.yaw is which way a standing cat faces, in degrees:
+// 0 is towards you, 90 to the right, -90 to the left and 180 away. It turns through every angle in between.
+// The body is four curves, written as points, so sitting melts into standing and standing turns side-on.
+const STAND = [0, -101, 23, -101, 41, -88, 41, -66, 41, -46, 24, -33, 0, -33, -24, -33, -41, -46, -41, -66, -41, -88, -23, -101, 0, -101]
+const ASIDE = [-3, -100, 20, -100, 67, -109, 67, -72, 67, -40, 24, -35, 0, -35, -28, -34, -75, -25, -75, -64, -75, -104, -26, -102, -3, -100]
+const melt = (a, b, k) => k <= 0 ? a : k >= 1 ? b : a.map((v, i) => v + (b[i] - v) * k)
+const curves = q => { const v = q.map(n); return `M${v[0]} ${v[1]}C${v.slice(2, 8).join(' ')} ${v.slice(8, 14).join(' ')} ${v.slice(14, 20).join(' ')} ${v.slice(20).join(' ')}Z` }
+// What is drawn on a sitting body, fitted to a standing one
+const STANDING = { x: .68, y: .54, drop: -33 }
 // stride counts steps, air is how far through a jump, grip is the scratching
 function paws(p) {
   const at = (hipX, phase, fore) => {
@@ -349,67 +363,97 @@ function paws(p) {
   return { hN: [-46, at(-46, 0)], fN: [36, at(36, .25, true)], hF: [-36, at(-34, .5)], fF: [46, at(48, .75, true)] }
 }
 function sideParts(p, o) {
-  const face = abs(p.side * 2 - 1), bob = p.air >= 0 ? 0 : -abs(sin(p.stride * 2 * PI)) * 3 * p.going
-  o.side.transform = `scale(${n(p.dir * max(.25, face) * 100) / 100} 1)`
-  o.trunk = { transform: `translate(0 ${n(bob + p.low)})` }
+  const a = p.yaw * PI / 180, s = abs(sin(a)), c = cos(a), face = p.yaw < 0 ? -1 : 1
+  const bob = p.air >= 0 ? 0 : -abs(sin(p.stride * 2 * PI)) * 3 * p.going, trunk = `translate(0 ${n(bob + p.low)})`, pc = v => n(v * 100) / 100
+  o.side.transform = `scale(${face} 1)`
+  o.trunk = { transform: trunk }
+  o.trunkC = o.trunkF = o.trunkE = { d: curves(melt(STAND, ASIDE, s)) }
+  o.sideMarks = { transform: `scale(${pc(max(.05, s))} 1)` }
+  o.sideDress = { transform: `${trunk}scale(${pc(max(.05, s))} 1)`, display: s < .1 ? 'none' : 'inline' }
+  // the chest, or from behind the rump, is the round end of the body: it narrows away as the cat turns side-on
+  const rx = 42 * abs(c), x = c > 0 ? lerp(41, 67, s) - rx : rx - lerp(41, 75, s), shown = rx > 4
+  o.end = { display: shown ? 'inline' : 'none' }
+  o.capeB = { display: shown ? 'inline' : 'none' }
+  o.ahead = { display: shown ? 'inline' : 'none' }
+  if (shown) {
+    const fit = `translate(${n(x)} ${STANDING.drop})scale(${pc(face * STANDING.x * abs(c))} ${STANDING.y})`
+    o.endC = { cx: n(x), rx: n(rx) }
+    o.endIn = { transform: fit }; o.ahead.transform = o.capeB.transform = trunk + fit
+    o.bibS = { visibility: c > 0 ? 'visible' : 'hidden' }
+  }
   const legs = paws(p)
   for (const k in legs) {
-    const [x0, [x, y]] = legs[k], y0 = -60 + bob + p.low, yy = y - 9, back = k[0] === 'h', kx = (x0 + x) / 2 + (back ? -9 : 5), ky = (y0 + yy) / 2, t = .4
+    const back = k[0] === 'h', far = k[1] === 'F', wide = (far ? 1 : -1) * (back ? 19 : 17) * c
+    const [h0, [f, lift]] = legs[k], depth = v => (v * c - 36 * abs(c)) * .16 // further away is higher up
+    const x0 = h0 * s + wide, x = f * s + wide, y = lift + depth(f)
+    const y0 = -60 + bob + p.low, yy = y - 9, kx = (x0 + x) / 2 + (back ? -9 : 5) * s, ky = (y0 + yy) / 2, t = .4
     const q = (a, b, c) => n((1 - t) ** 2 * a + 2 * t * (1 - t) * b + t * t * c)
     o['sl' + k] = { d: `M${q(x0, kx, x)} ${q(y0, ky, yy)}Q${n(kx + (x - kx) * t)} ${n(ky + (yy - ky) * t)} ${n(x)} ${n(yy)}` }
     o['sf' + k] = { d: `M${n(x0)} ${n(y0)}Q${n(kx)} ${n(ky)} ${n(x)} ${n(yy)}` }
-    o['sp' + k] = { transform: `translate(${n(x + 5)} ${n(yy)})` }
+    o['sp' + k] = { transform: `translate(${n(x + 5 * s)} ${n(yy)})` }
+    o['st' + k] = { transform: `translate(${n(-7 * (1 - s))} 1)`, visibility: c < -.3 ? 'hidden' : 'visible' }
   }
-  const t = { ...p, tx: -62, ty: -80, ta: -158, tc: 84, tl: .95 }
-  o.tlS = o.tcS = o.trS = { d: tailPath(t) }; o.ttS = { d: tailPath(t, 7) }
-  const flap = .75 + .25 * sin(p.beat * (p.air >= 0 ? 11 : 3))
-  o.wingSN = { transform: `translate(4 -88)scale(${n(-flap * 110) / 100} 1.05)rotate(28)` }; o.wingSF = { transform: `translate(16 -92)scale(${n(-flap * 90) / 100} .95)rotate(44)` }
+  o.far = { opacity: n(s) }
+  const tail = standingTail(p, s)
+  o.tlS = o.tcS = o.trS = { d: tailPath(tail) }; o.ttS = { d: tailPath(tail, 7) }
+  const flap = (.75 + .25 * sin(p.beat * (p.air >= 0 ? 11 : 3))) * (1 - p.tuck * .68) / (s + abs(c))
+  o.wingSN = { transform: `${trunk}translate(${n(4 * s - 14 * c)} -88)scale(${pc(flap * (-1.1 * s - c))} 1.05)rotate(${n(28 * s)})` }
+  o.wingSF = { transform: `${trunk}translate(${n(16 * s + 14 * c)} ${n(-88 - 4 * s)})scale(${pc(flap * (-.9 * s + c))} ${pc(1.05 - .1 * s)})rotate(${n(44 * s)})` }
 }
+// Which way the standing cat is seen, for what is drawn in front of what
+const VIEWS = {
+  front: ['tail', 'capeB', 'wF', 'wN', 'hF', 'fF', 'trunk', 'hN', 'fN', 'ahead', 'dress'],
+  side: ['tail', 'capeB', 'wF', 'hF', 'fF', 'trunk', 'hN', 'fN', 'ahead', 'dress', 'wN'],
+  back: ['fF', 'fN', 'hF', 'trunk', 'hN', 'ahead', 'dress', 'capeB', 'wF', 'wN', 'tail']
+}
+const viewOf = yaw => abs(yaw) > 101 ? 'back' : abs(yaw) > 35 ? 'side' : 'front'
 
 // Every moving part: pose in, attributes out
 function parts(p) {
   const o = {}, w = p.bw, h = p.bh, s = p.sw, b = p.bx
   o.all = { transform: `translate(${n(p.x)} ${n(p.y)})rotate(${n(p.roll)} 0 -40)scale(${n(1000 / p.sq) / 1000} ${n(p.sq * 1000) / 1000})` }
   const lean = p.roll > 180 ? 0 : p.roll // right over is a somersault, not lying down
-  o.shadow = { rx: n(max(w, abs(lean) * 1.3) * 1.16 * max(.3, 1 + min(0, p.y + abs(lean) * .6) / 160)), cx: n(p.x + lean * .75) }
-  const body = `M${n(b)} ${n(-h)}C${n(b + s * 1.1)} ${n(-h)} ${n(w * .98)} ${n(-h * .56)} ${n(w)} ${n(-h * .25)}C${n(w * 1.02)} -3 ${n(w * .7)} 0 0 0C${n(-w * .7)} 0 ${n(-w * 1.02)} -3 ${n(-w)} ${n(-h * .25)}C${n(-w * .98)} ${n(-h * .56)} ${n(b - s * 1.1)} ${n(-h)} ${n(b)} ${n(-h)}Z`
+  o.shadow = { rx: n(lerp(max(w, abs(lean) * 1.3) * 1.16, 50, p.up) * max(.3, 1 + min(0, p.y + abs(lean) * .6) / 160)), cx: n(p.x + lean * .75) }
+  const u = p.up, body = curves(melt([b, -h, b + s * 1.1, -h, w * .98, -h * .56, w, -h * .25, w * 1.02, -3, w * .7, 0, 0, 0, -w * .7, 0, -w * 1.02, -3, -w, -h * .25, -w * .98, -h * .56, b - s * 1.1, -h, b, -h], STAND, u))
   o.clip = o.fill = o.edge = { d: body }
-  o.marks = { transform: `scale(${n(w / .6) / 100} ${n(h / 1.26) / 100})` }
-  o.bib = { cx: n(b * .6), cy: n(-h * .52), rx: n(s * .62 + 4), ry: n(h * .33), opacity: p.back ? 0 : n(clamp((96 - w) / 10, 0, 1)) }
-  const tail = tailPath(p), tip = tailPath(p, 7), front = p.wrap > .5
+  o.marks = { transform: `${u ? `translate(0 ${n(STANDING.drop * u)})` : ''}scale(${n(lerp(w / 60, STANDING.x, u) * 100) / 100} ${n(lerp(h / 126, STANDING.y, u) * 100) / 100})` }
+  o.bib = { cx: n(lerp(b * .6, 0, u)), cy: n(lerp(-h * .52, -68, u)), rx: n(lerp(s * .62 + 4, 18, u)), ry: n(lerp(h * .33, 22, u)), opacity: n(max(u, clamp((96 - w) / 10, 0, 1))) }
+  const points = melt(tailPoints(p).flat(), u ? standingTail(p, 0).flat() : 0, u), pairs = points.flatMap((v, i) => i % 2 ? [] : [[v, points[i + 1]]])
+  const tail = tailPath(pairs), tip = tailPath(pairs, 7), front = p.wrap > .5 && u < .5
   for (const k of ['B', 'F']) {
     const on = (k === 'F') === front
     o['tail' + k] = { visibility: on ? 'visible' : 'hidden' }
     if (on) { o['tl' + k] = o['tc' + k] = o['tr' + k] = { d: tail }; o['tt' + k] = { d: tip } }
   }
-  const aside = p.side > .5
-  const turn = `scale(${n(max(.25, 1 - p.side * 2) * 100) / 100} 1)`
-  o.front = aside ? { display: 'none' } : { display: 'inline', transform: p.side ? turn : 'scale(1 1)' }
+  const aside = u >= 1
+  o.front = { display: aside ? 'none' : 'inline' }
   o.legsFront = { display: o.front.display }
-  // from behind: no face, and the tail on this side
-  o.mask = { display: p.back ? 'none' : 'inline' }
-  o.inner = { opacity: p.back ? 0 : 1 }
   o.side = { display: aside ? 'inline' : 'none' }
-  if (aside) { sideParts(p, o); o.shadow = { rx: p.tilt > 30 ? 0 : 74, cx: 0 } }
-  o.footL = { transform: `translate(${n(-w * .7)} -9)`, opacity: n(p.feet) }
-  o.footR = { transform: `translate(${n(w * .7)} -9)`, opacity: n(p.feet) }
+  if (aside) { sideParts(p, o); o.shadow = { rx: p.tilt > 30 ? 0 : n(50 + 24 * abs(sin(p.yaw * PI / 180))), cx: 0 } }
+  // turning its back: the face slides round the edge of the head and out of sight
+  const away = clamp((abs(p.yaw) - 100) / 55, 0, 1), round = p.yaw < 0 ? -1 : 1
+  const slide = away ? `translate(${n(round * away * 56)} 0)scale(${n((1 - away * .9) * 100) / 100} 1)` : 'scale(1 1)', gone = away > .9 ? 'none' : 'inline'
+  o.mask = { display: gone, transform: slide }
+  o.inner = { opacity: n(1 - away) }
+  o.footL = { transform: `translate(${n(lerp(-w * .7, -19, u))} ${n(-9 - 11 * u)})scale(${n((1 - u * .22) * 100) / 100})`, opacity: n(max(p.feet, u)) }
+  o.footR = { transform: `translate(${n(lerp(w * .7, 19, u))} ${n(-9 - 11 * u)})scale(${n((1 - u * .22) * 100) / 100})`, opacity: n(max(p.feet, u)) }
   for (const [k, side] of [['L', -1], ['R', 1]]) {
     const l = leg(p, side), up = clamp(-l.y / 50 - .4, 0, 1)
-    o['leg' + k] = { opacity: n(p.legs), visibility: p.legs < .06 ? 'hidden' : 'visible' }
+    o['leg' + k] = { opacity: n(max(p.legs, u)), visibility: max(p.legs, u) < .06 ? 'hidden' : 'visible' }
     o['ll' + k] = { d: l.line }; o['lf' + k] = { d: l.fur }
     o['paw' + k] = { transform: `translate(${n(l.x)} ${n(l.y)})scale(1 ${n((1 + up * .35) * 100) / 100})` }
     o['pad' + k] = { opacity: n(p.pads * up) }; o['toe' + k] = { opacity: n(1 - p.pads * up) }
   }
   o.fin = { transform: `translate(${n(end[0])} ${n(end[1])})rotate(${n(end[2])})` }
   const flap = .78 + .22 * sin(p.beat * (p.y < -25 ? 11 : 1.6))
-  for (const [k, side] of [['L', -1], ['R', 1]]) o['wing' + k] = { transform: `translate(${n(b + side * 14)} ${n(-h * .74)})scale(${n(side * flap * (1 - p.wrap * .45) * 100) / 100} ${n((1 - p.wrap * .35) * 100) / 100})` }
+  for (const [k, side] of [['L', -1], ['R', 1]]) o['wing' + k] = { transform: `translate(${n(b * (1 - u) + side * 14)} ${n(lerp(-h * .74, -88, u))})scale(${n(side * flap * (1 - p.wrap * .45) * 100) / 100} ${n((1 - p.wrap * .35) * 100) / 100})` }
   if (aside) o.neck = { transform: `translate(${n(p.hx * .82)} ${n(p.hy + 42)})rotate(${n(p.hr * .5)})`, opacity: n(clamp((-60 - p.hy) / 20, 0, 1)) }
-  else o.neck = { display: p.back ? 'none' : 'inline', transform: `translate(${n(p.hx * .75 + b * .25)} ${n(p.hy + 45)})rotate(${n(p.hr * .4)})`, opacity: n(clamp((-60 - p.hy) / 20, 0, 1)) }
+  else o.neck = { transform: `translate(${n(p.hx * .75 + b * .25)} ${n(p.hy + 45)})rotate(${n(p.hr * .4)})`, opacity: n(clamp((-60 - p.hy) / 20, 0, 1)) }
   o.head = { transform: `translate(${n(p.hx)} ${n(p.hy)})rotate(${n(p.hr)})` }
   o.earL = { transform: `translate(${n(-38 - p.lx * 4)} ${n(-35 - p.ly * 3)})rotate(${n(-p.el)})scale(${n((1 + p.lx * .1) * 100) / -100} 1)` }
   o.earR = { transform: `translate(${n(38 - p.lx * 4)} ${n(-35 - p.ly * 3)})rotate(${n(p.er)})scale(${n((1 - p.lx * .1) * 100) / 100} 1)` }
   o.hmarks = { transform: `translate(${n(p.lx * 8)} ${n(p.ly * 6)})` }
-  o.face = { display: p.back ? 'none' : 'inline', transform: `translate(${n(p.lx * 12)} ${n(p.ly * 9)})` }
+  o.face = { display: gone, transform: `translate(${n(p.lx * 12 * (1 - away))} ${n(p.ly * 9)})${slide}` }
   const lid = clamp(p.open, 0, 1.1) * (1 - clamp(p.happy, 0, 1)), shut = lid < .13
   for (const [k, side] of [['L', -1], ['R', 1]]) {
     const wide = 1 - max(0, p.lx * side) * .14
@@ -443,9 +487,17 @@ function markup(coat, wear, p, live) {
     <g ${at('paw' + k)}><ellipse rx="17" ry="12" fill="${c.paws}" stroke="${c.line}" stroke-width="2.5"/><path ${at('toe' + k)} d="M-5 3v6M5 3v6" stroke="${c.line}" stroke-width="2.5" stroke-linecap="round"/><g ${at('pad' + k)} fill="#F2949F"><ellipse cy="3" rx="7" ry="5"/><circle cx="-9" cy="-3" r="2.8"/><circle cx="-3" cy="-6.5" r="2.8"/><circle cx="3" cy="-6.5" r="2.8"/><circle cx="9" cy="-3" r="2.8"/></g></g></g>`
   const ear = k => `<g ${at('ear' + k)}><path d="${EAR}" fill="${k === 'L' && c.pattern === 'patches' ? c.a : k === 'R' && c.pattern === 'patches' ? c.b : c.ears}" stroke="${c.line}" stroke-width="2.5" stroke-linejoin="round"/><path d="${EAR}" transform="translate(1 2)scale(.58)" ${at('inner')} fill="#F4A9AE"/></g>`
   const eye = k => `<g ${at('eye' + k)}><ellipse rx="16" ry="18" fill="${c.lash === '#2B2440' ? c.line : '#15131F'}"/><ellipse rx="14" ry="16" fill="${k === 'R' ? c.eye2 : c.eye}"/><ellipse ${at('pupil' + k)} ry="13" fill="#1D1830"/><g ${at('glint' + k)} fill="#fff"><circle cx="-5" cy="-7" r="4.8"/><circle cx="5" cy="6" r="2.4"/></g>${c.lashes ? `<path d="${k === 'L' ? 'M-14-8l-9-6M-10-14l-6-9' : 'M14-8l9-6M10-14l6-9'}" stroke="${c.lash}" stroke-width="3.5" stroke-linecap="round"/>` : ''}</g><path ${at('shut' + k)} fill="none" stroke="${c.lash}" stroke-width="4.5" stroke-linecap="round"/>`
-  const sideLimb = k => `<g><path ${at('sl' + k)} fill="none" stroke="${c.line}" stroke-width="28" stroke-linecap="round"/><path ${at('sf' + k)} fill="none" stroke="${on.sleeves && k[0] === 'f' ? k[1] === 'F' ? mix(on.sleeves, '#5A5878', .25) : on.sleeves : k[1] === 'F' ? c.shade : fill('g')}" stroke-width="23" stroke-linecap="round"/><g ${at('sp' + k)}><ellipse rx="16" ry="10" fill="${k[1] === 'F' ? mix(c.paws, c.shade, .5) : c.paws}" stroke="${c.line}" stroke-width="2.5"/><path d="M4 1v6M10 0v5" stroke="${c.line}" stroke-width="2.2" stroke-linecap="round"/></g></g>`
-  const aside = () => `<g ${at('side')}>${c.wings ? `<g ${at('wingSF')}>${WING}</g>` : ''}${sideLimb('hF')}${sideLimb('fF')}<g ${at('trunk')}>${tail('S')}<path d="${SIDE}" fill="${fill('g')}"/><g clip-path="url(#${id}s)">${SIDE_MARKS[c.pattern]?.(c) ?? `<g transform="translate(-4 -24)scale(1.2 .66)">${BODY_MARKS[c.pattern]?.(c) ?? ''}</g>`}<path d="M-80-44Q0-62 80-48V-20H-80Z" fill="${c.bib ? c.pale : c.shade}" opacity="${c.bib ? .9 : .3}"/>${on.paintSide ?? ''}</g><path d="${SIDE}" fill="none" stroke="${c.line}" stroke-width="2.5"/></g>${sideLimb('hN')}${sideLimb('fN')}${on.side ? `<g ${at('trunk')}>${on.side}</g>` : ''}${c.wings ? `<g ${at('wingSN')}>${WING}</g>` : ''}</g>`
-  return `<defs>${live ? `<clipPath id="${id}s"><path d="${SIDE}"/></clipPath>` : ''}<clipPath id="${id}b"><path ${at('clip')}/></clipPath><clipPath id="${id}h"><path d="${head}"/></clipPath>${blend('f', c.top, c.fur, 'y1="-50" y2="40"')}${blend('g', c.fur, c.low, 'y1="-110" y2="-8"')}</defs>
+  // the far legs are in shade, but only once the cat is side-on
+  const sideLimb = k => {
+    const far = k[1] === 'F', sleeve = on.sleeves && k[0] === 'f' && on.sleeves, fur = (stroke, more = '') => `<path ${at('sf' + k)} fill="none" stroke="${stroke}" stroke-width="23" stroke-linecap="round"${more}/>`
+    return `<g data-l="${k}"><path ${at('sl' + k)} fill="none" stroke="${c.line}" stroke-width="28" stroke-linecap="round"/>${fur(sleeve || fill('g'))}${far ? `<g ${at('far')}>${fur(sleeve ? mix(sleeve, '#5A5878', .25) : c.shade)}</g>` : ''}<g ${at('sp' + k)}><ellipse rx="16" ry="10" fill="${c.paws}"/>${far ? `<g ${at('far')}><ellipse rx="16" ry="10" fill="${mix(c.paws, c.shade, .5)}"/></g>` : ''}<ellipse rx="16" ry="10" fill="none" stroke="${c.line}" stroke-width="2.5"/><path ${at('st' + k)} d="M4 0v6M10-1v6" stroke="${c.line}" stroke-width="2.2" stroke-linecap="round"/></g></g>`
+  }
+  const layer = (name, inner) => inner ? `<g data-l="${name}">${inner}</g>` : ''
+  const aside = () => `<g ${at('side')}>${layer('tail', `<g ${at('trunk')}>${tail('S')}</g>`)}${layer('capeB', on.back && `<g ${at('capeB')}>${on.back}</g>`)}${layer('wF', WING && `<g ${at('wingSF')}>${WING}</g>`)}${sideLimb('hF')}${sideLimb('fF')}${layer('trunk', `<g ${at('trunk')}><path ${at('trunkF')} fill="${fill('g')}"/>
+      <g clip-path="url(#${id}s)"><g ${at('sideMarks')}>${SIDE_MARKS[c.pattern]?.(c) ?? `<g transform="translate(-4 -24)scale(1.2 .66)">${BODY_MARKS[c.pattern]?.(c) ?? ''}</g>`}<path d="M-80-44Q0-62 80-48V-20H-80Z" fill="${c.bib ? c.pale : c.shade}" opacity="${c.bib ? .9 : .3}"/>${on.paintSide ?? ''}</g>
+      <g ${at('end')} clip-path="url(#${id}e)"><path d="M-120-120H120V-20H-120Z" fill="${fill('g')}"/><g ${at('endIn')}>${BODY_MARKS[c.pattern]?.(c) ?? ''}<path d="M62-130V4H-60C10 0 46-34 40-130z" fill="${c.shade}" opacity=".35"/>${c.bib ? `<ellipse ${at('bibS')} cy="-65" rx="26.5" ry="41" fill="${c.pale}"/>` : ''}${on.paint ?? ''}</g></g></g>
+      <path ${at('trunkE')} fill="none" stroke="${c.line}" stroke-width="2.5"/></g>`)}${sideLimb('hN')}${sideLimb('fN')}${layer('ahead', on.front && `<g ${at('ahead')}>${on.front}</g>`)}${layer('dress', on.side && `<g ${at('sideDress')}>${on.side}</g>`)}${layer('wN', WING && `<g ${at('wingSN')}>${WING}</g>`)}</g>`
+  return `<defs>${live ? `<clipPath id="${id}s"><path ${at('trunkC')}/></clipPath><clipPath id="${id}e"><ellipse ${at('endC')} cy="-67" ry="42"/></clipPath>` : ''}<clipPath id="${id}b"><path ${at('clip')}/></clipPath><clipPath id="${id}h"><path d="${head}"/></clipPath>${blend('f', c.top, c.fur, 'y1="-50" y2="40"')}${blend('g', c.fur, c.low, 'y1="-110" y2="-8"')}</defs>
     <ellipse ${at('shadow')} cy="0" ry="11" fill="#2B2440" opacity=".16"/>
     <g ${at('all')}>${live ? aside() : ''}<g ${at('front')}>${on.back ? `<g ${at('marks')}>${on.back}</g>` : ''}${c.wings ? wing('L') + wing('R') : ''}${tail('B')}
       <g clip-path="url(#${id}b)"><path ${at('fill')} fill="${fill('g')}"/><g ${at('marks')}>${BODY_MARKS[c.pattern]?.(c) ?? ''}<path d="M62-130V4H-60C10 0 46-34 40-130z" fill="${c.shade}" opacity=".35"/></g>${c.bib ? `<ellipse ${at('bib')} fill="${c.pale}"/>` : ''}${on.paint ? `<g ${at('marks')}>${on.paint}</g>` : ''}</g>
@@ -464,7 +516,7 @@ function markup(coat, wear, p, live) {
         ${c.horn ? MANE : ''}${bare ? CROWN[c.crown] ?? '' : on.head}${c.horn ? HORN : ''}${on.over ?? ''}</g>
       <g ${at('legsFront')}></g></g>`
 }
-const still = (base, more) => ({ ...POSES[base], sway: 0, beat: 0, side: 0, dir: 1, stride: 0, going: 0, air: -1, grip: null, low: 0, tilt: 0, back: 0, ...more })
+const still = (base, more) => ({ ...POSES[base], sway: 0, beat: 0, up: 0, yaw: 0, stride: 0, going: 0, air: -1, grip: null, low: 0, tilt: 0, tuck: 0, ...more })
 const coatOf = look => typeof look === 'string' ? COATS[look] : look
 
 // A still picture, for cards and headings
@@ -487,7 +539,7 @@ export function liveCat(svg, options) {
   const area = svg.parentNode // touches anywhere near the cat are noticed
   const $ = s => svg.querySelector(s), body = $('[data-body]'), fxLayer = $('[data-fx]'), holder = $('[data-cat]'), actorLayer = $('[data-actor]')
   const pos = still(cfg.rest), vel = {}, KEYS = Object.keys(SIT)
-  let nodes, last, cache, act = null, time = 0, next = cfg.wait, blinkAt = 2, purr = 0, petting = 0, stroked = 0, heartIn = 0
+  let nodes, layers, last, cache, act = null, time = 0, next = cfg.wait, blinkAt = 2, purr = 0, petting = 0, stroked = 0, heartIn = 0
   let queue = [], here = { turn: 0, ...cfg.at }, place = cfg.place ?? null, trip = null, wander = 16, moved = '', leant = '', near = false
   // Now and then a mouse runs along the skirting board
   let mouse = null, mouseIn = cfg.places ? 50 + random() * 70 : Infinity
@@ -520,12 +572,14 @@ export function liveCat(svg, options) {
     view ? roomLayer.setAttribute('clip-path', `url(#${ID}${view})`) : roomLayer.removeAttribute('clip-path')
     view ? svg.append(flapLayer) : roomLayer.before(flapLayer)
   }
+  let facing = 0, landed = 0
   let game = null, look = null, toy = null, bat = null, frame = 0, before = 0, odd = made % 2 > 0, // cats side by side draw on different frames
      bits = []
 
   function dress() {
     body.innerHTML = markup(coatOf(cfg.look), cfg.wear, pos, true)
-    nodes = {}; cache = {}; last = { L: false, R: false }
+    nodes = {}; cache = {}; last = { L: false, R: false, view: '', behind: false }
+    layers = Object.fromEntries([...body.querySelectorAll('[data-l]')].map(e => [e.dataset.l, e]))
     body.querySelectorAll('[data-p]').forEach(e => (nodes[e.dataset.p] ??= []).push(e))
     draw()
   }
@@ -535,6 +589,11 @@ export function liveCat(svg, options) {
       if (!nodes[k]) continue
       const was = cache[k] ??= {}
       for (const a in o[k]) if (was[a] !== o[k][a]) { was[a] = o[k][a]; for (const e of nodes[k]) e.setAttribute(a, was[a]) }
+    }
+    if (pos.up >= 1) {
+      const view = viewOf(pos.yaw), behind = view === 'back'
+      if (view !== last.view) { last.view = view; for (const k of VIEWS[view]) if (layers[k]) nodes.side[0].append(layers[k]) }
+      if (behind !== last.behind) { last.behind = behind; (behind ? nodes.side[0] : nodes.legsFront[0]).before(nodes.neck[0], nodes.head[0]) }
     }
     // a lifted paw passes in front of the face
     for (const [k, y] of [['L', pos.ply], ['R', pos.pry]]) { const up = y < -62; if (up !== last[k]) { last[k] = up; nodes[up ? 'legsFront' : 'legsBack'][0].append(nodes['leg' + k][0]) } }
@@ -551,17 +610,13 @@ export function liveCat(svg, options) {
 
   function aim(t) {
     const want = { ...POSES[cfg.rest] }
-    const way = trip ?? game?.run
+    const way = trip ?? game?.run, heading = sin((pos.yaw + clamp(facing - pos.yaw, -35, 35)) * PI / 180) // the head leads the turn
     if (way) {
-      const { by } = way.step, d = way.dir, facing = FACING.includes(by)
-      Object.assign(want, POSES.side, { lx: d * .85, gx: d * .6, hx: d * 62, hr: by === 'climb' ? d * 62 : -here.turn * .7, hy: -124 + pos.low * .8 + sin(pos.stride * 4 * PI) * 2.5 })
-      if (facing) {
-        const step = sin(pos.stride * 2 * PI), behind = by === 'flapout' || by === 'away'
-        Object.assign(want, POSES.crouch, { pupil: .7, lx: 0, gx: 0, hx: step * 3, hr: step * 3, bx: step * 3, wag: 5, el: 0, er: 0, ply: -max(0, step) * 16, pry: -max(0, -step) * 16 })
-        if (behind) Object.assign(want, { wrap: 1, tx: 8, ty: -22, ta: -18 + step * 6, tc: -76, tl: .95 })
-        else Object.assign(want, { tl: .55 })
-        if (by === 'flapout' && way.t > .2 && way.t < .5) Object.assign(want, { hy: -84, el: -24, er: -24 }) // head down, and push
-      }
+      const { by } = way.step, flapping = by?.startsWith('flap')
+      Object.assign(want, POSES.side, { lx: heading * .85, gx: heading * .6, hx: heading * 62, hr: by === 'climb' ? way.dir * 62 : -here.turn * .7, hy: -124 + pos.low * .8 + sin(pos.stride * 4 * PI) * 2.5 * pos.going })
+      if (FACING.includes(by)) want.hx += sin(pos.stride * 2 * PI) * 3 * pos.going
+      if (flapping) want.wag = 5
+      if (by === 'flapout' && way.t > .2 && way.t < .5) Object.assign(want, { hy: -92, el: -24, er: -24 }) // head down, and push
       if (way.ready > 0) Object.assign(want, { ly: -.8, gy: -.9, pupil: 1, el: -6, er: -6 })
     } else if (toy) {
       Object.assign(want, POSES[toy.y < -150 ? 'reach' : 'crouch'])
@@ -578,7 +633,7 @@ export function liveCat(svg, options) {
     } else if (mouse && cfg.rest !== 'curl') {
       want.lx = want.gx = clamp((mouse.x - here.x) / 110, -1, 1); want.ly = want.gy = .4; want.pupil = 1; want.el = want.er = -8; want.ta -= 20; want.wag = 16
     } else if (look && cfg.rest !== 'curl') { want.lx = look.x * .75; want.ly = look.y * .7; want.gx = look.x; want.gy = look.y; want.pupil = .75 }
-    if (act) {
+    if (act && !waiting()) {
       let key = {}
       for (const [at, k] of act.keys) if (act.t >= at) key = k
       const { base, ...rest } = key
@@ -587,12 +642,14 @@ export function liveCat(svg, options) {
       if (act.watch?.(act.t) && act.spot) { want.lx = want.gx = clamp((act.spot[0] - want.hx) / 90, -1, 1); want.ly = want.gy = clamp((act.spot[1] - want.hy) / 90, -1, 1) }
       if (toy && act.name === 'pounce') want.lx = want.gx = clamp(toy.x / 90, -1, 1)
       act.move?.(act.t, want)
-      if (act.dir < 0 && act.t < act.side) for (const k of ['hx', 'hr', 'lx', 'gx']) want[k] *= -1
+      if (act.t < act.side) { for (const k of ['hx', 'hr', 'lx', 'gx']) want[k] *= heading; want.hy = lerp(-124, want.hy, abs(heading)) }
     } else if (petting > 0) {
       want.happy = cfg.rest === 'curl' ? .6 : 1; want.open = 0; want.blush = 1; want.gx = want.gy = 0
       if (look) { want.hx += look.x * 13; want.hr += look.x * 11; want.hy -= cfg.rest === 'sit' ? 5 : 2; want.lx = look.x * .5; want.ly = look.y * .3 }
       want.el += 12; want.er += 12
     }
+    // getting up, or not yet sitting down: the head stays with the body
+    if (!way && !(act?.t < act?.side) && pos.up > 0) { want.hy = lerp(want.hy, -124, pos.up); want.hx = lerp(want.hx, heading * 62, pos.up); want.lx = lerp(want.lx, heading * .85, pos.up); want.hr *= 1 - pos.up }
     const slow = cfg.rest === 'curl' && !act, breath = sin(t * (slow ? 1.7 : 2.6)) * (slow ? 2.4 : 1.5)
     want.bh += breath; want.hy -= breath * (slow ? .4 : 1)
     return want
@@ -602,21 +659,20 @@ export function liveCat(svg, options) {
     if (!act && pos.roll > 180) pos.roll -= 360
     pos.air = -1; pos.grip = act?.grip?.(act.t) ?? null
     let low = 0, turn = 0, going = 0
-    const sideways = trip ? FACING.includes(trip.step.by) ? 0 : 1 : game?.run ? 1 : act?.side > act?.t ? 1 : 0
-    if (act?.side) pos.dir = act.dir ?? 1
-    if (trip && !sideways && pos.side < .5) pos.back = trip.step.by === 'flapout' || trip.step.by === 'away' ? 1 : 0
-    if (trip && pos.side === sideways) {
+    turnTo(dt)
+    if (landed > 0) { landed -= dt; low = 15 }
+    if (trip && faced()) {
       const { from, step: to } = trip
       if (trip.ready > 0) { trip.ready -= dt; low = 16; pos.beat += dt * 9 } // gathers itself to jump
       else {
         trip.t = min(1, trip.t + dt / trip.time)
-        const k = trip.t, x = here.x, y = here.y, at = a => from[a] + (to[a] - from[a]) * k
+        const k = trip.ease ? trip.ease(trip.t) : trip.t, x = here.x, y = here.y, at = a => from[a] + (to[a] - from[a]) * k
         if (to.by?.startsWith('flap')) through(to, from, k)
         else { here.x = at('x'); here.scale = at('scale') }
         if (!to.by?.startsWith('flap')) here.y = at('y') - (to.by === 'leap' ? 4 * k * (1 - k) * trip.high : 0)
         if (to.by === 'leap') { pos.air = k; turn = clamp(Math.atan2(here.y - y, abs(here.x - x) + 1) * 180 / PI, -50, 40) * trip.dir }
         else if (!to.by?.startsWith('flap')) { going = 1; pos.stride += Math.hypot(here.x - x, here.y - y) / (88 * here.scale); if (to.by === 'climb') turn = -90 * trip.dir }
-        if (k === 1) arrive()
+        if (trip.t === 1) { if (to.by === 'leap') landed = .13; arrive() }
       }
     } else if (trip) { /* turning to go */
     } else if (cfg.places && !toy && !game && !act && petting <= 0 && !down && (wander -= dt) < 0) {
@@ -624,12 +680,12 @@ export function liveCat(svg, options) {
       if (names.length) go(pick(names))
     }
     if (game && drive(dt)) going = 1
-    pos.side = calm ? sideways : clamp(pos.side + (sideways ? dt : -dt) / .24, 0, 1)
-    const soon = min(1, dt * 14)
+    const soon = min(1, dt * 14), squeezing = trip?.step.by?.startsWith('flap') ? 1 : 0
+    pos.tuck += (squeezing - pos.tuck) * min(1, dt * 7) // wings fold to fit through the flap
     pos.low += (low - pos.low) * soon; pos.going += (going - pos.going) * soon
     here.turn += ((trip || game?.run ? turn : act?.t < act?.side - .4 ? act.turn ?? 0 : 0) - here.turn) * min(1, dt * 10); pos.tilt = abs(here.turn)
     if (trip || game?.run) { /* busy */ } else if (act) {
-      const was = act.t; act.t += dt
+      const was = act.t; if (!waiting()) act.t += dt
       for (const [at, kind] of act.fx ?? []) if (was <= at && act.t > at) { if (kind === 'sand') { for (const side of [-1, 1]) puff(kind, side * (46 + random() * 18), -16); continue }
         if (kind === 'magic') {
           const m = coatOf(cfg.look).magic ?? 'star', above = MOTION[m] && !['bubble', 'flutter'].includes(m)
@@ -690,6 +746,24 @@ export function liveCat(svg, options) {
       $('[data-feather]').setAttribute('transform', `translate(${n(toy.x)} ${n(toy.y)})rotate(${n(sin(time * 5) * 14)})`)
     }
   }
+  // Which way to face: facing is where the cat is turning to, and pos.yaw is how far it has got.
+  // It stands up first, turns with small steps, and only then sits down again.
+  function turnTo(dt) {
+    const run = game?.run, by = trip?.step.by, acting = act?.side > act?.t, standing = !!(trip || run || acting)
+    const side = trip ? trip.dir : run ? run.dir : acting ? act.dir ?? 1 : 0
+    facing = !standing || by === 'toward' || by === 'flapin' ? 0 : by === 'away' || by === 'flapout' ? 180 * (abs(pos.yaw) > 5 ? Math.sign(pos.yaw) : side) : side * 90
+    if (calm) { pos.up = standing ? 1 : 0; pos.yaw = facing; return }
+    if (facing - pos.yaw > 185) pos.yaw += 360; else if (facing - pos.yaw < -185) pos.yaw -= 360
+    if (pos.up < 1 && standing) pos.up = min(1, pos.up + dt / .15)
+    else if (pos.yaw !== facing) {
+      const gap = facing - pos.yaw, move = clamp(gap * 11, -430, 430) * dt
+      pos.yaw = abs(gap) < 1.5 ? facing : pos.yaw + move
+      if (abs(gap) > 12) { pos.stride += abs(move) / 260; pos.going = max(pos.going, .55) }
+    }
+    if (!standing && pos.up > 0 && abs(facing - pos.yaw) < 9) pos.up = max(0, pos.up - dt / .22)
+  }
+  const faced = () => pos.up >= 1 && abs(facing - pos.yaw) < 22
+  const waiting = () => act.t === 0 && !act.side && pos.up > .3 // sits down before it starts
   function stand() {
     const s = `translate(${n(here.x)} ${n(here.y)})scale(${n(here.scale * pos.z * 1000) / 1000})`
     if (s !== moved) holder.setAttribute('transform', moved = s)
@@ -730,23 +804,27 @@ export function liveCat(svg, options) {
     pos.stride += .016
   }
   function setOff() {
-    const step = trip.steps.shift(), from = { ...here, by: trip.step?.by }, far = Math.hypot(step.x - here.x, step.y - here.y)
+    const step = trip.steps.shift(), from = { ...here, by: trip.step?.by, walking: !!trip.step, dir: trip.dir }, far = Math.hypot(step.x - here.x, step.y - here.y)
     trip.gone = trip.leaving-- <= 0
     const dir = step.dir ?? (abs(step.x - here.x) < 6 ? trip.dir ?? 1 : Math.sign(step.x - here.x)), leap = step.by === 'leap'
     Object.assign(trip, {
       step, from, t: 0, dir, high: leap ? max(40, 50 + (here.y - step.y) * .2) : 0, ready: leap && (trip.done || step.y < here.y - 60) ? .5 : 0,
-      time: step.by === 'flapout' ? 2 : step.by === 'flapin' ? 1.7 : FACING.includes(step.by) ? 1.5 : leap ? .42 + far / 900 : step.by === 'climb' ? .1 + far / 95 : step.by ? .4 : .05 + far / (165 * (here.scale + step.scale) / 2),
+      ease: null, time: step.by === 'flapout' ? 2 : step.by === 'flapin' ? 1.7 : FACING.includes(step.by) ? 1.5 : leap ? .42 + far / 900 : step.by === 'climb' ? .1 + far / 95 : step.by ? .4 : .05 + far / (165 * (here.scale + step.scale) / 2),
       free: !step.by && trip.gone && trip.steps.length >= trip.left // still on the floor, so it can change its mind
     })
+    if (!step.by) { // sets off and pulls up gently, but doesn't stop at the corners
+      const ramp = min(.45, .2 / trip.time), next = trip.steps[0], start = from.walking && !from.by && from.dir === dir ? 0 : ramp, stop = next && !next.by && (next.x - step.x) * dir > 0 ? 0 : ramp, all = 1 - (start + stop) / 2
+      trip.time /= all
+      const a = start * all, b = stop * all, v = 1 / (1 - (a + b) / 2)
+      trip.ease = t => t >= 1 ? 1 : t < a ? v * t * t / a / 2 : t > 1 - b ? 1 - v * (1 - t) ** 2 / b / 2 : v * (t - a / 2)
+    }
     if (FACING.includes(step.by) && step.by !== 'flapout') seeThrough(step.by === 'flapin' ? 'h' : 'g')
-    else if (step.by !== 'flapout') { seeThrough(''); pos.back = 0 }
-    if (pos.dir !== dir) { pos.dir = dir; if (pos.side === 1) pos.side = .5 }
+    else if (step.by !== 'flapout') seeThrough('')
   }
   function arrive() {
     if (trip.steps.length) return setOff()
     const trip0 = trip, { to, after } = trip, then = trip.then ?? to.act
     here = { ...here, x: to.x, y: to.y, scale: to.scale }; cfg.rest = to.rest ?? 'sit'; trip = null; next = 2
-    if (pos.back) { pos.back = 0; pos.side = .5 } // turns round
     if (trip0.done) trip0.done()
     else if (after) go(...after)
     else if (then) play(then, true)
@@ -772,15 +850,15 @@ export function liveCat(svg, options) {
     if (calm) { game.still = true; Object.assign(pos, still('sit', { happy: 1, blush: 1 })); draw() }
   }
   const behind = $('[data-behind]'), before_ = $('[data-before]')
+  const turning = dir => pos.up >= 1 && abs(dir * 90 - pos.yaw) < 30
   const floorScale = y => 1.2 + (y - 522) / 260
   // Walks towards x, y on the floor. True while it is on its way.
   function chase(x, y, dt, near = 84) {
     const dx = clamp(x, 110, 690) - here.x, dy = clamp(y, 480, 560) - here.y, far = Math.hypot(dx, dy)
     if (far < near * here.scale) { game.run = null; return false }
-    const dir = abs(dx) < 8 ? pos.dir : Math.sign(dx)
+    const dir = abs(dx) < 8 ? game.run?.dir ?? 1 : Math.sign(dx)
     game.run ??= { step: {}, ready: 0 }; game.run.dir = dir
-    if (pos.dir !== dir) { pos.dir = dir; if (pos.side === 1) pos.side = .5 }
-    if (pos.side < 1) return false
+    if (!turning(dir)) return false
     const go = min(far, (190 + min(120, far * .4)) * dt)
     here.x = clamp(here.x + dx / far * go, 110, 690); here.y += dy / far * go; here.scale = floorScale(here.y); place = null
     pos.stride += go / (88 * here.scale)
@@ -810,7 +888,7 @@ export function liveCat(svg, options) {
         g.vx = (g.x < 230 ? 1 : g.x > 570 ? -1 : act.dir) * (330 + random() * 260); g.hop = .5
       }
       g.hop = max(0, (g.hop ?? 0) - dt)
-      return !!g.run && pos.side === 1
+      return !!g.run && faced()
     }
     // mouse, fish and laser: run about, and get pounced on
     if (g.held) { g.caught = false; const quick = min(1, dt * (g.id === 'laser' ? 30 : 9)); const x = g.held.x - g.x; if (abs(x) > 4) g.way = Math.sign(x); g.x += x * quick; g.y += ((g.id === 'laser' ? g.held.y : clamp(g.held.y, 490, 565)) - g.y) * quick; g.fast = abs(x) > 8 }
@@ -833,7 +911,7 @@ export function liveCat(svg, options) {
         else { g.caught = true; g.x = here.x + (g.id === 'fish' ? 14 : 0); g.y = here.y + 6; g.score++; play(g.id === 'fish' ? 'bunnykick' : 'catch', true); cfg.onact('caught') }
       })
     }
-    return !!g.run && pos.side === 1
+    return !!g.run && faced()
   }
   function bubbles(dt) {
     const g = game
@@ -844,7 +922,7 @@ export function liveCat(svg, options) {
     if (act?.name === 'swipe' && act.t > .2 && act.t < .6) for (const b of g.bubbles) if (abs(b.x - here.x) < 90 && b.y > here.y - 330 * here.scale) pop(b)
     if (!low || act || trip || g.wait > 0) return false
     if (!chase(low.x, 520, dt, 46) && !g.run) { play('swipe', true); g.wait = 1 }
-    return !!g.run && pos.side === 1
+    return !!g.run && faced()
   }
   function blow(x, y) {
     if (calm || game.bubbles.length > 11) return
@@ -867,7 +945,7 @@ export function liveCat(svg, options) {
     const on = chase(g.goal, 522, dt, 12); g.lined = true
     here.scale = floorScale(here.y) * (1 - .3 * clamp((250 - abs(here.x - 400)) / 70, 0, 1)) // ducks to fit
     if (!on && !g.run) { g.through = true; g.goal = g.goal < 400 ? 690 : 110; g.wait = 1.4 + random() * 2; cfg.onact('tunnel'); play(pick(['hello', 'joy', 'glance']), true) }
-    return !!g.run && pos.side === 1
+    return !!g.run && faced()
   }
   function showToy(dt) {
     const g = game, thing = svg.querySelector('[data-thing]')
