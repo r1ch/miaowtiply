@@ -49,6 +49,10 @@ button:focus-visible { outline: 4px solid #F2C14B; outline-offset: 2px; }
 
 .goal { background: #fff; border: 2px solid var(--line); border-radius: 18px; padding: 10px 12px; display: grid; gap: 8px; justify-items: center; }
 .goal b { font-size: 20px; }
+.tracker { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) 52px; gap: 6px; } .tracker > div { display: grid; gap: var(--gap); } .tracker .goal { width: 100%; }
+.fold { border-radius: 18px; background: #fff; border: 2px solid var(--line); display: grid; place-items: center; min-height: 52px; } .arrow { width: 28px; height: 28px; flex: none; } .fold .arrow { transform: rotate(180deg); }
+.slim .room { max-height: 60vh; }
+.slim-line { width: 100%; min-height: 56px; padding: 4px 12px; background: #fff; border: 2px solid var(--line); border-radius: 18px; display: flex; align-items: center; gap: 12px; text-align: left; } .slim-line b { flex: 1; font-size: 20px; } .slim-line > svg:first-child { width: 48px; height: 44px; flex: none; }
 .steps { display: grid; grid-template-columns: 1fr 10px 1fr 10px 1fr 10px 1fr; align-items: center; width: 100%; } .steps i { height: 4px; border-radius: 2px; background: var(--line); }
 .step { display: grid; justify-items: center; gap: 4px; padding: 6px 4px; border-radius: 14px; border: 3px solid transparent; font-size: 15px; line-height: 1.15; color: var(--soft); }
 .step > svg, .step .waiting { height: 50px; } .step > svg { width: 56px; }
@@ -115,7 +119,7 @@ summary { cursor: pointer; padding: 10px 0; } table { border-collapse: collapse;
 
 @media (orientation: landscape) {
   .place { grid-template: auto 1fr / minmax(0, 1.25fr) minmax(330px, 1fr); } .top { grid-column: 1 / -1; }
-  .room { height: 100%; max-height: none; }
+  .room, .slim .room { height: 100%; max-height: none; } .place.slim { grid-template-columns: minmax(0, 1.5fr) minmax(330px, 1fr); }
   .list { grid-template-columns: 1fr; }
   .quiz { grid-template: auto 1fr / 1fr minmax(340px, 46%); } .quiz .bar { grid-column: 1 / -1; }
   .pad, .answer { align-self: center; } .key { min-height: clamp(54px, 16vh, 100px); }

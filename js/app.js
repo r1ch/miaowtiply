@@ -9,6 +9,7 @@ import { catPicture, liveCat } from './cat.js'
 import { deviceStore, findId, isBlank } from './save.js'
 import { createSync } from './sync.js'
 import { createUpdater } from './update.js'
+import { isOpen, setOpen } from './tracker.js'
 import { square, VIEWS, learnedOverTime, median } from './progress.js'
 import { qrSvg } from './qr.js'
 
@@ -124,7 +125,7 @@ function place(justBought) {
   const now = caring && G.catToday(state, today())
   const level = now ? now.level.id : null
   const lap = level === 'lap' && now.allDone && !now.hungry
-  app.innerHTML = `<div class="place">
+  app.innerHTML = `<div class="place ${folded() ? 'slim' : ''}">
     <header class="top"><h1>${caring ? esc(cat.name) : 'Miaowtiply'}</h1><span class="purse price">${coin}${num(state.coins)}</span>
       <button class="gear" data-act="gate" aria-label="Grown-ups"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></header>
     <div class="scene">${room({
@@ -196,12 +197,28 @@ function goalPath() {
     ${words ? `<b>${words}</b>` : ''}</button>`
 }
 
-const homePanel = () => G.homeReady(state)
-  ? `${goalPath()}<button class="btn go invite" data-act="visit">Your home is ready! Invite ${VISITOR}</button>${plays()}${shop(HOME_ITEMS)}`
-  : `${goalPath()}${plays()}<h2>Get your home ready for a cat</h2>${shop(HOME_ITEMS)}`
+// The path and what is being saved for, which fold away to one line
+const arrow = '<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+const stepNow = () => {
+  const g = G.goalNow(state)
+  return state.stage === 'home' ? (G.stillNeeded(state) ? 1 : 2) : state.stage === 'choose' ? (g?.ready ? 4 : 3) : g ? (g.ready ? 6 : 5) : 0
+}
+const folded = () => { const step = stepNow(); return step > 0 && !isOpen(localStorage, step) }
+function tracker() {
+  const step = stepNow(), g = G.goalNow(state)
+  if (!step) return ''
+  if (!folded()) return `<div class="tracker"><div>${step < 5 ? goalPath() : ''}${step > 2 ? goalCard() : ''}</div><button class="fold" data-act="fold" aria-expanded="true" aria-label="Make this smaller">${arrow}</button></div>`
+  const [image, words] = step === 1 ? [house, things(G.stillNeeded(state))] : step === 2 ? [visitor, `Ready for ${VISITOR}'s visit`]
+    : !g ? [coin, 'Choose a cat'] : [picture(g.item, 'face'), g.ready ? (isCat(g.item) ? 'Ready to bring home!' : 'Ready to buy!') : `${num(g.have)} of ${num(g.price)}`]
+  return `<button class="tracker slim-line" data-act="fold" aria-expanded="false" aria-label="${words}. Show more">${image}<b>${words}</b>${arrow}</button>`
+}
 
-const savingPanel = () => `${goalPath()}${state.goal
-  ? `${goalCard()}${plays()}<button class="btn plain" data-act="meet">See all the cats</button>`
+const homePanel = () => G.homeReady(state)
+  ? `${tracker()}<button class="btn go invite" data-act="visit">Your home is ready! Invite ${VISITOR}</button>${plays()}${shop(HOME_ITEMS)}`
+  : `${tracker()}${plays()}<h2>Get your home ready for a cat</h2>${shop(HOME_ITEMS)}`
+
+const savingPanel = () => `${tracker()}${state.goal
+  ? `${plays()}<button class="btn plain" data-act="meet">See all the cats</button>`
   : `<button class="btn go invite" data-act="meet">Choose a cat to save up for</button>${plays()}<p>Every cat is waiting at the adoption centre. Play rounds to earn coins, then bring yours home.</p>`}`
 
 // The visitor's letter: shown once by itself, and again whenever the path is tapped
@@ -236,7 +253,7 @@ function carePanel(now) {
     : now.vet === 'soon' ? `<div class="news"><span>Vet check-up in ${now.vetIn} ${now.vetIn === 1 ? 'day' : 'days'}. It costs ${CARE.vet.price} coins.</span></div>` : ''
   return `<p>${mood}</p>
     <div class="jobs">${job('water', 'Fresh water', 'Water is fresh')}${job('feed', 'Feed', 'Fed today')}${job('litter', 'Clean litter', 'Litter is clean')}</div>
-    ${vet}${goalCard()}${plays()}<h2>Treats for ${name}</h2>
+    ${vet}${tracker()}${plays()}<h2>Treats for ${name}</h2>
     ${shop(EXTRAS, `<li><button class="thing ${now.shiny ? 'have' : state.coins >= CARE.groom.price ? 'can' : ''}" data-act="groom" ${now.shiny ? 'disabled' : ''}>
       <svg viewBox="0 0 60 52" aria-hidden="true"><rect x="6" y="8" width="48" height="16" rx="8" fill="#7C6BB0"/><path d="M12 24v16M20 24v16M28 24v16M36 24v16M44 24v16" stroke="#43386B" stroke-width="4" stroke-linecap="round"/></svg>
       <span>Grooming<small>${now.shiny ? 'Lovely and shiny' : 'Brushed until shiny'}</small></span>${now.shiny ? '' : price(CARE.groom.price)}</button></li>`)}`
@@ -487,6 +504,12 @@ async function copy(text, done) {
 // ---- Taps ----
 
 const acts = {
+  fold: () => {
+    setOpen(localStorage, stepNow(), folded())
+    app.querySelector('.place').classList.toggle('slim', folded())
+    app.querySelector('.tracker').outerHTML = tracker()
+    app.querySelector('[data-act="fold"]').focus({ preventScroll: true })
+  },
   home: () => {
     const wasPlaying = quiz
     quiz = null
