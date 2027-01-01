@@ -1,5 +1,5 @@
 // All the artwork, drawn here as inline SVG.
-import { COATS } from './coats.js'
+import { COATS, PIECES } from './coats.js'
 
 // Knees under a blanket, for a cat on your lap
 const LAP = `<g transform="translate(400 530)"><path d="M-190 70c0-70 50-92 100-88 34 2 60 14 90 14s56-12 90-14c50-4 100 18 100 88v400h-380z" fill="#5B6FA8"/>
@@ -135,3 +135,67 @@ export const visitor = `<svg viewBox="0 0 240 300" aria-hidden="true" stroke-lin
   <circle cx="62" cy="234" r="15" fill="#FFD25E" stroke="#B97D12" stroke-width="2.5"/><g fill="#B97D12"><ellipse cx="62" cy="238" rx="6" ry="4.5"/><circle cx="54" cy="232" r="2.5"/><circle cx="59" cy="227" r="2.5"/><circle cx="65" cy="227" r="2.5"/><circle cx="70" cy="232" r="2.5"/></g></svg>`
 
 export const discoBall = '<svg viewBox="-40 -90 80 130"><path d="M0-90V-28" stroke="#8C86A8" stroke-width="3"/><circle r="30" fill="#C9D3EE"/><path d="M-30 0H30M-26-14H26M-26 14H26M0-30V30M-14-27Q-24 0-14 27M14-27Q24 0 14 27" fill="none" stroke="#8C9AC8" stroke-width="2.5"/><path d="M-14-22l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#fff"/></svg>'
+
+// ---- Shop cards for things to wear, drawn without the cat ----
+const CARD = { flower: '4 -222 60 60', party: '-44 -262 88 78', beanie: '-62 -254 124 82', beret: '-66 -256 132 74', sunhat: '-80 -242 160 78', tophat: '-62 -264 124 82', pirate: '-74 -240 148 62', wizard: '-66 -274 132 94', crown: '-54 -256 108 74', glasses: '-74 -182 148 62', sunglasses: '-74 -182 148 62', hearts: '-70 -176 140 60', collar: '-50 -122 100 50', bow: '-50 -120 100 66', bandana: '-56 -126 112 84', scarf: '-62 -132 124 106', medal: '-46 -126 92 88', pearls: '-62 -124 124 84', jumper: '-80 -134 160 124', tutu: '-110 -124 220 120', cape: '-106 -126 212 136' }
+export function outfitPicture(id) {
+  const o = PIECES[id], clip = `shop-${id}`
+  return `<svg viewBox="${CARD[id]}" aria-hidden="true">${o.back ?? ''}${o.paint ? `<clipPath id="${clip}"><path d="M0-112C40-112 59-70 60-31C61-3 42 0 0 0C-42 0-61-3-60-31C-59-70-40-112 0-112Z"/></clipPath><g clip-path="url(#${clip})">${o.paint}</g>` : ''}${o.front ?? ''}<g transform="translate(0 -105)">${o.neck ?? ''}</g><g transform="translate(0 -150)">${o.face ?? ''}${o.head ?? ''}</g></svg>`
+}
+
+// ---- Toys. Each stands on y = 0, with front for the part that hides the cat. ----
+const ball = (fill, line, more) => `<g data-spin><circle r="24" fill="${fill}" stroke="${line}" stroke-width="2.5"/>${more}</g>`
+export const TOY_ART = {
+  feather: '<path d="M46-96L-20-6" stroke="#8F5B34" stroke-width="6" stroke-linecap="round"/><path d="M46-96Q66-80 52-56" fill="none" stroke="#6B5B4B" stroke-width="2.5"/><g transform="translate(52 -56)"><path d="M0 0C-20 8-26 30-15 48C-2 40 8 20 0 0Z" fill="#E0559F"/><path d="M0 0C18 8 27 26 20 44C4 38-4 20 0 0Z" fill="#4FB0C6"/><path d="M0 0C-5 16-3 36 2 54C10 38 10 16 0 0Z" fill="#FFD25E"/><circle r="5" fill="#6B5B4B"/></g>',
+  mouse: '<path data-tail d="M-30-12C-56-16-52-36-72-30" fill="none" stroke="#E2456B" stroke-width="4.5" stroke-linecap="round"/><path d="M-34-3C-40-40 4-50 26-30C40-20 48-10 48-6C44 0 34 0 24 0H-28Z" fill="#9FC6EE" stroke="#4E7FB5" stroke-width="2.5" stroke-linejoin="round"/><circle cx="10" cy="-36" r="13" fill="#F4B9C2" stroke="#4E7FB5" stroke-width="2.5"/><circle cx="31" cy="-18" r="3.5" fill="#1D1830"/><circle cx="48" cy="-8" r="4.5" fill="#E2456B"/><path d="M-22-12l10-8M-22-20l10 8M-8-8l10-8M-8-16l10 8" stroke="#fff" stroke-width="3" stroke-linecap="round"/>',
+  ball: `<g transform="translate(0 -24)">${ball('#FFD25E', '#B97D12', '<path d="M-24 0Q0-12 24 0Q0 12-24 0Z" fill="#E2456B"/><path d="M0-24Q-12 0 0 24" fill="none" stroke="#B97D12" stroke-width="2.5"/><circle r="6" fill="#fff" stroke="#B97D12" stroke-width="2"/><circle cx="-9" cy="-14" r="4" fill="#fff" opacity=".8"/>')}</g>`,
+  yarn: `<g transform="translate(0 -24)">${ball('#B48CF0', '#7B55B8', '<path d="M-20-12Q0 4 20-14M-23-2Q0 14 23-3M-18 14Q0 24 18 12M-12-21Q12 0-4 24M4-24Q24 0 10 22" fill="none" stroke="#DCC6FF" stroke-width="3" stroke-linecap="round"/>')}</g>`,
+  bubbles: '<path d="M-26 0V-44Q-26-52-16-52H16Q26-52 26-44V0Z" fill="#7FCBEA" stroke="#3F86B0" stroke-width="2.5" stroke-linejoin="round"/><rect x="-18" y="-64" width="36" height="14" rx="4" fill="#F0679B"/><path d="M-14-32a14 14 0 1 0 28 0a14 14 0 1 0-28 0" fill="#fff" opacity=".85"/><circle cx="0" cy="-32" r="8" fill="#BDEBFA"/><path d="M0-64V-86" stroke="#F0679B" stroke-width="5"/><circle cy="-97" r="11" fill="none" stroke="#F0679B" stroke-width="5"/><g fill="#BDEBFA" fill-opacity=".6" stroke="#5FB4DC" stroke-width="2"><circle cx="34" cy="-92" r="10"/><circle cx="50" cy="-68" r="6"/><circle cx="-34" cy="-80" r="7"/></g>',
+  laser: '<g transform="rotate(-32 0 -40)"><rect x="-46" y="-50" width="70" height="22" rx="8" fill="#5B6FA8" stroke="#35446F" stroke-width="2.5"/><rect x="22" y="-46" width="12" height="14" rx="3" fill="#C9D3EE" stroke="#35446F" stroke-width="2"/><rect x="-20" y="-56" width="18" height="8" rx="4" fill="#FFD25E"/><path d="M36-39H62" stroke="#FF4F6D" stroke-width="5" stroke-linecap="round" stroke-dasharray="7 8"/></g><circle cx="58" cy="-76" r="14" fill="#FF4F6D" opacity=".3"/><circle cx="58" cy="-76" r="7" fill="#FF4F6D"/>',
+  cardboard: '<path d="M-92-96L-76-122H76L92-96Z" fill="#8F6238" stroke="#7A4F2A" stroke-width="2.5" stroke-linejoin="round"/>',
+  tunnel: '<path d="M-172 0V-62Q-172-140-128-140H128Q172-140 172-62V0Z" fill="#3E3260"/>',
+  fish: '<path data-tail d="M-38-22L-74-46Q-66-22-74 2Z" fill="#F2744E" stroke="#B84E2C" stroke-width="2.5" stroke-linejoin="round"/><path d="M-46-22C-26-56 30-54 54-22C30 8-26 10-46-22Z" fill="#FF9F5A" stroke="#B84E2C" stroke-width="2.5"/><path d="M-20-44Q-8-22-20 0M0-48Q12-22 0 4" fill="none" stroke="#fff" stroke-width="6" opacity=".8"/><path d="M-6-46L8-64L20-44Z" fill="#F2744E" stroke="#B84E2C" stroke-width="2.5" stroke-linejoin="round"/><circle cx="33" cy="-27" r="7.5" fill="#fff"/><circle cx="35" cy="-27" r="4.5" fill="#1D1830"/><path d="M40-12q6 0 9-4" fill="none" stroke="#B84E2C" stroke-width="3" stroke-linecap="round"/>'
+}
+export const TOY_FRONT = {
+  cardboard: '<path d="M-92-96H92L84 6H-84Z" fill="#D9A566" stroke="#9A6B3A" stroke-width="2.5" stroke-linejoin="round"/><path d="M-92-96L-122-70L-112-62L-90-80ZM92-96L122-70L112-62L90-80Z" fill="#C48F52" stroke="#9A6B3A" stroke-width="2.5" stroke-linejoin="round"/><path d="M-12-96H12L11 6H-11Z" fill="#EBC58F" opacity=".8"/><g fill="#9A6B3A"><ellipse cx="46" cy="-38" rx="11" ry="9"/><circle cx="32" cy="-52" r="5"/><circle cx="41" cy="-60" r="5"/><circle cx="52" cy="-60" r="5"/><circle cx="61" cy="-52" r="5"/></g>',
+  tunnel: '<path d="M-128 8V-140H128V8Z" fill="#4FB0C6"/><path d="M-128-140H-92V8H-128ZM-40-140H-4V8H-40ZM48-140H84V8H48Z" fill="#FFD25E"/><path d="M-128-140C-176-140-176 8-128 8C-100 8-100-140-128-140ZM-128-122C-108-122-108-10-128-10C-160-10-160-122-128-122Z" fill="#E2456B" fill-rule="evenodd"/><path d="M128-140C176-140 176 8 128 8C100 8 100-140 128-140ZM128-122C108-122 108-10 128-10C160-10 160-122 128-122Z" fill="#E2456B" fill-rule="evenodd"/>'
+}
+const TOY_CARD = { cardboard: '-126 -128 252 140', tunnel: '-170 -146 340 160', feather: '-30 -106 108 110', mouse: '-82 -56 136 60', ball: '-32 -54 64 60', yarn: '-32 -54 64 60', bubbles: '-48 -114 110 118', laser: '-56 -98 134 100', fish: '-80 -70 140 76' }
+export const toyPicture = id => `<svg viewBox="${TOY_CARD[id]}" aria-hidden="true">${TOY_ART[id]}${TOY_FRONT[id] ?? ''}</svg>`
+
+// The two boxes that open a room each
+const chest = (fill, dark, line, inside, badge) => `<path d="M-84-70L-74-112H74L84-70Z" fill="${dark}" stroke="${line}" stroke-width="3" stroke-linejoin="round"/>${inside}<rect x="-88" y="-72" width="176" height="76" rx="8" fill="${fill}" stroke="${line}" stroke-width="3"/><path d="M-88-50H88" stroke="${line}" stroke-width="3" opacity=".5"/><path d="M-66-72V4M66-72V4" stroke="${dark}" stroke-width="10"/>${badge}`
+const BOXES = {
+  toybox: chest('#5B9FE0', '#3F7FC2', '#2C5F96', `<g transform="translate(-38 -66)">${TOY_ART.ball}</g><g transform="translate(34 -62)scale(.9)">${TOY_ART.yarn}</g><g transform="translate(-4 -62)scale(.62)">${TOY_ART.feather}</g>`, '<g transform="translate(0 -24)scale(1.5)" fill="#FFF3D6"><ellipse cy="5" rx="8" ry="6"/><circle cx="-9" cy="-3" r="3"/><circle cx="-3.5" cy="-7" r="3"/><circle cx="3.5" cy="-7" r="3"/><circle cx="9" cy="-3" r="3"/></g>'),
+  dressingbox: chest('#F58FBF', '#D96BA3', '#A8457A', `<g transform="translate(-38 -26)rotate(-10)">${PIECES.wizard.head}</g><g transform="translate(36 -30)rotate(9)scale(.9)">${PIECES.crown.head}</g><path d="M-20-72q6 30-4 44l20-4q8-20 2-40z" fill="#B48CF0" stroke="#7B55B8" stroke-width="2.5"/>`, '<path transform="translate(0 -20)scale(1.7)" d="M0-10l3 7 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill="#FFF3D6"/>')
+}
+export const boxPicture = id => `<svg viewBox="-98 -150 196 160" aria-hidden="true">${BOXES[id]}</svg>`
+
+// ---- The play room and the dressing room. Same size as the room, with a layer for the cat. ----
+const PLAY_FLOOR = { x: 400, y: 520, scale: 1.2 }
+export const playPlaces = { rug: PLAY_FLOOR }, dressingPlaces = { rug: { x: 400, y: 528, scale: 1.45 } }
+const shell = (wall, stripe, floor, board, body, label) => `<svg class="room" viewBox="0 0 800 600" role="img" aria-label="${label}"><rect x="-900" y="-600" width="2600" height="1050" fill="${wall}"/>${stripe}<rect x="-900" y="436" width="2600" height="900" fill="${floor}"/><path d="M-900 482h2600M-900 534h2600" stroke="${board}" stroke-width="3"/><rect x="-900" y="428" width="2600" height="14" fill="#fff"/>${body}</svg><svg class="over" id="cat" viewBox="0 0 800 600" role="img" aria-label="Your cat"></svg>`
+const dots = (fill, list) => `<g fill="${fill}">${list.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g>`
+// toys: the ids she owns, which sit on the shelves
+export function playRoom({ toys = [], label = 'The play room' } = {}) {
+  const shelf = toys.slice(0, 9).map((id, i) => `<g transform="translate(${[110, 200, 290, 110, 200, 290, 510, 600, 690][i]} ${[166, 166, 166, 276, 276, 276, 166, 166, 166][i]})scale(${id === 'tunnel' ? .24 : id === 'cardboard' ? .34 : .6})">${TOY_ART[id]}${TOY_FRONT[id] ?? ''}</g>`).join('')
+  const board = (x, y) => `<path d="M${x} ${y}h290v12h-290z" fill="#B77B4B"/><path d="M${x + 24} ${y + 12}v18l16-18M${x + 266} ${y + 12}v18l-16-18" fill="#8F5B34"/>`
+  return shell('#FFE9C9', dots('#FBD9A6', [[30, 60, 9], [390, 40, 9], [420, 180, 9], [60, 340, 9], [380, 320, 9], [470, 260, 9], [760, 60, 9], [740, 250, 9], [-120, 120, 9], [920, 160, 9], [-60, 280, 9], [860, 330, 9]]), '#E0B283', '#CC9A68', `
+    <path d="M0 0Q200 54 400 8Q600 54 800 0" fill="none" stroke="#C98E5A" stroke-width="3"/>${[60, 150, 250, 340, 460, 550, 650, 740].map((x, i) => `<path d="M${x - 20} ${[16, 27, 25, 15, 15, 25, 27, 16][i]}h40l-20 34z" fill="${['#E2456B', '#5B9FE0', '#FFD25E', '#5FBF8F'][i % 4]}"/>`).join('')}
+    ${board(56, 166)}${board(56, 276)}${board(456, 166)}${shelf}
+    <g transform="translate(606 424)"><path d="M-110 4V-70Q-110-150 0-150T110-70V4Z" fill="#9FD8C4" stroke="#5FA58C" stroke-width="3"/><path d="M-56 4V-44Q-56-94 0-94T56-44V4Z" fill="#3E5F57"/><path d="M-34-124l7 14 15 2-11 11 3 15-14-7" fill="none"/></g>
+    <ellipse cx="400" cy="524" rx="300" ry="54" fill="#8FD0C0"/><ellipse cx="400" cy="524" rx="256" ry="42" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="4 16" stroke-linecap="round"/>`, label)
+}
+// worn: the ids of everything she owns, which hang on the rail and sit on the shelf
+export function dressingRoom({ outfits = [], label = 'The dressing room' } = {}) {
+  const hang = outfits.filter(id => ['jumper', 'tutu', 'cape'].includes(id)), rest = outfits.filter(id => !hang.includes(id)).slice(0, 8)
+  const small = (id, i) => { const o = PIECES[id], x = [586, 642, 698, 754][i % 4], y = i < 4 ? 170 : 262; return `<g transform="translate(${x} ${y})scale(.44)">${o.head ? `<g transform="translate(0 40)">${o.head}</g>` : o.face ? `<g transform="translate(0 -22)">${o.face}</g>` : `<g transform="translate(0 -50)">${o.neck}</g>`}</g>` }
+  return shell('#F7D9EA', `<path d="M${Array.from({ length: 27 }, (_, i) => `${-900 + i * 100} -600V430`).join('M')}" stroke="#F2C8DF" stroke-width="30"/>`, '#D8A8BC', '#C48FA8', `
+    <path d="M34 110H226M48 110V428M212 110V428M28 428h40M192 428h40" stroke="#B97D12" stroke-width="8" stroke-linecap="round"/>
+    ${hang.map((id, i) => `<g transform="translate(${[76, 130, 184][i]} 116)"><path d="M0-6v10M-22 20L0 6L22 20" fill="none" stroke="#8F5B34" stroke-width="4" stroke-linecap="round"/><g transform="translate(0 ${id === 'tutu' ? 76 : 78})scale(.5)">${PIECES[id].back ?? ''}${PIECES[id].paint ? `<clipPath id="rail-${id}"><path d="M0-112C40-112 59-70 60-31C61-3 42 0 0 0C-42 0-61-3-60-31C-59-70-40-112 0-112Z"/></clipPath><g clip-path="url(#rail-${id})">${PIECES[id].paint}</g>` : ''}${PIECES[id].front ?? ''}</g></g>`).join('')}
+    <path d="M280 430V190Q280 62 400 62T520 190V430Z" fill="#FFD25E" stroke="#B97D12" stroke-width="3"/><path d="M296 430V192Q296 78 400 78T504 192V430Z" fill="#D5EEF7"/><path d="M322 330L470 130M352 380L490 196" stroke="#fff" stroke-width="16" stroke-linecap="round" opacity=".6"/>
+    ${[[280, 200], [280, 290], [280, 380], [520, 200], [520, 290], [520, 380], [314, 110], [486, 110], [400, 66]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="10" fill="#FFF8DC" stroke="#F2C14B" stroke-width="3"/>`).join('')}
+    <path d="M556 172h226v12h-226zM556 264h226v12h-226z" fill="#B77B4B"/>${rest.map(small).join('')}
+    <g transform="translate(670 430)scale(.9)">${BOXES.dressingbox}</g>
+    <ellipse cx="400" cy="526" rx="210" ry="46" fill="#B48CF0"/><ellipse cx="400" cy="526" rx="176" ry="35" fill="none" stroke="#F0E4FF" stroke-width="5" stroke-dasharray="18 12"/>`, label)
+}

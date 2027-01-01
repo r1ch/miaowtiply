@@ -2,9 +2,9 @@ import { festive } from '../js/coats.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CATS } from '../js/config.js'
-import { COATS } from '../js/coats.js'
+import { COATS, OUTFITS, PIECES, TOYS } from '../js/coats.js'
 import { catPicture, MOODS } from '../js/cat.js'
-import { room, spot } from '../js/art.js'
+import { boxPicture, dressingRoom, outfitPicture, playRoom, room, spot, toyPicture } from '../js/art.js'
 
 test('every cat has a coat, and the six first ones are still there', () => {
   assert.deepEqual(CATS.map(c => c.id).sort(), Object.keys(COATS).sort())
@@ -33,4 +33,18 @@ test('there is one sun and one moon, with or without the garden', () => {
     const drawn = room({ items, label: 'x' })
     assert.deepEqual([drawn.split(/<circle [^>]*fill="#FFE07A"/).length - 1, drawn.split('fill="#FFF1BF"').length - 1], [1, 1])
   }
+})
+
+test('everything to wear fits every cat, alone and one in each place', () => {
+  for (const look of Object.keys(COATS)) for (const mood of Object.keys(MOODS)) {
+    for (const id of Object.keys(OUTFITS)) assert.ok(PIECES[id] && !/undefined|NaN/.test(catPicture(look, mood, [id])), `${look} ${mood} ${id}`)
+    assert.ok(!/undefined|NaN/.test(catPicture(look, mood, ['crown', 'hearts', 'medal', 'jumper'])))
+  }
+  assert.equal(catPicture('ginger', 'awake', []).replace(/cat\d+/g, ''), catPicture('ginger').replace(/cat\d+/g, ''))
+  assert.deepEqual([...new Set(Object.values(OUTFITS).map(o => o.slot))].sort(), ['body', 'face', 'hat', 'neck'])
+})
+
+test('every toy, outfit, box and new room has its picture', () => {
+  const art = [...Object.keys(TOYS).map(toyPicture), ...Object.keys(OUTFITS).map(outfitPicture), boxPicture('toybox'), boxPicture('dressingbox'), playRoom(), dressingRoom(), playRoom({ toys: Object.keys(TOYS) }), dressingRoom({ outfits: Object.keys(OUTFITS) })]
+  for (const a of art) assert.ok(a.includes('<svg') && !/undefined|NaN/.test(a), a.slice(0, 200))
 })

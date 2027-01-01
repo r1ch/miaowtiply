@@ -1,7 +1,8 @@
 // The cat. One drawing made of moving parts, described by a pose: a flat set of numbers.
 // An animation only says which numbers to aim for, and springs carry every part there,
 // so ears flop and the tail follows through without being drawn frame by frame.
-import { COATS, finish, mix } from './coats.js'
+import { COATS, TOYS, blossom, dressed, finish, mix } from './coats.js'
+import { TOY_ART, TOY_FRONT } from './art.js'
 
 const { sin, cos, PI, max, min, abs, random } = Math
 const n = v => Math.round(v * 10) / 10
@@ -168,6 +169,17 @@ const ACTS = {
     at: (t, nose) => { const k = t < 3 ? 1 - t / 3 : t > 5.3 ? (t - 5.3) / 2.7 : 0, side = t < 3 ? 1 : -1; return [nose[0] + side * k * 150 + sin(t * 3.1) * 46 * min(1, k * 3), nose[1] - 6 - k * 120 - abs(sin(t * 4)) * 26 * min(1, k * 3)] }
   },
   wake: { len: 3.4, keys: [[0, { base: 'loaf', open: .3 }], [.6, { base: 'loaf', hy: -66, bh: 96, legs: 1, plx: -46, prx: 46, open: 0, mo: 1.5, ty: -40, ta: -60, tc: -40, wrap: 0, ...both(24) }], [2, { open: .5 }], [2.9, {}]] },
+  // ---- Playing ----
+  swat: { side: .55, base: 'side', len: .7, keys: [[0, { ly: .7, pupil: 1 }], [.5, { base: 'sit', happy: 1 }]], grip: t => t < .4 ? t * 16 : null },
+  swipe: { base: 'reach', len: .9, keys: [[0, { sq: .86, ly: -1, gy: -1 }], [.18, { y: -52, sq: 1.1, plx: -30, ply: -196, prx: 30, pry: -196, pads: 1, ly: -1, gy: -1 }], [.6, { sq: .9 }]] },
+  catch: { base: 'crouch', len: 1.5, keys: [[0, { sq: .86, ly: .8, happy: 1, blush: 1 }], [.25, { ly: .8, happy: 1, blush: 1, wag: 24 }]], fx: [[.2, 'star'], [.5, 'heart']], move: (t, p) => { p.hy += sin(t * 16) * 2; p.ta += sin(t * 16) * 8 } },
+  puzzled: { base: 'crouch', len: 1.3, keys: [[0, { ly: 1, gy: 1, pupil: .3 }], [.45, { hr: 15, ly: .6, gy: .7, pupil: .8 }], [.95, { hr: -13, ly: .5 }]] },
+  bunnykick: { base: 'flop', len: 3, keys: [[0, {}], [2.6, { base: 'sit', happy: 1, blush: 1 }]], fx: [[.6, 'heart'], [1.3, 'star'], [2, 'heart']], move: (t, p) => { if (t > .4 && t < 2.5) { p.pry += sin(t * 22) * 12; p.ply -= sin(t * 22) * 12; p.hr += sin(t * 9) * 5 } } },
+  tangled: { base: 'sit', len: 3.2, keys: [[0, { pupil: .2, mo: .4, ...both(-10) }], [.8, { cross: .6, pupil: .6, hr: -8 }], [2, { happy: 1, blush: 1, tongue: .5 }]], actor: 'wool', at: () => [0, 0], move: (t, p) => { p.hr += sin(t * 9) * 5; p.bx += sin(t * 9) * 4 } },
+  peepbox: {
+    base: 'sit', len: 7, keys: [[0, { sq: .9 }], [.5, { bh: 60, hy: -30, sq: .9, tl: .1 }], [1.6, { bh: 78, hy: -96, sq: .8, tl: .1, pupil: 1, gx: -.8, lx: -.5 }], [2.6, { bh: 60, hy: -30, sq: .9, tl: .1 }], [3.3, { y: -30, sq: 1.1, plx: -60, ply: -130, prx: 60, pry: -130, pads: 1, mo: .9, pupil: 1 }], [3.9, { plx: -52, ply: -96, prx: 52, pry: -96, happy: 1, blush: 1 }], [6.3, { happy: 1 }]],
+    fx: [[3.4, 'star'], [3.5, 'star'], [4, 'heart']]
+  },
   pounce: { base: 'crouch', len: 1.5, keys: [[0, { sq: .9 }], [.55, { base: 'reach', y: -46, sq: 1.1, plx: -62, ply: -172, prx: 62, pry: -172, pads: 1 }], [.95, { sq: .88 }], [1.2, {}]], move: (t, p) => { if (t < .55) { p.bx += sin(t * 34) * 5; p.ta += sin(t * 34) * 8 } } }
 }
 export const ACT_NAMES = Object.keys(ACTS)
@@ -181,7 +193,6 @@ const HEAD = 'M0-50C36-50 61-31 64-1C67 30 40 49 0 49C-40 49-67 30-64-1C-61-31-3
 const FLUFF = 'M0-50C36-50 58-34 63-8L76-2L67 9L75 22L60 24C48 42 26 49 0 49C-26 49-48 42-60 24L-75 22L-67 9L-76-2L-63-8C-58-34-36-50 0-50Z'
 const EAR = 'M-25 8C-19-16-4-41 7-45C18-41 25-12 21 18Z'
 
-const blossom = (x, y, s, petal, heart) => `<g transform="translate(${x} ${y})scale(${s})"><g fill="${petal}"><circle cy="-9" r="8"/><circle cx="8.5" cy="-3" r="8"/><circle cx="5.5" cy="7" r="8"/><circle cx="-5.5" cy="7" r="8"/><circle cx="-8.5" cy="-3" r="8"/></g><circle r="5.5" fill="${heart}"/></g>`
 const HEAD_MARKS = {
   tabby: c => `<path d="M0-56v30M-16-54l4 22M16-54l-4 22M-72 2l20 4M-70 18l19 1M72 2l-20 4M70 18l-19 1" stroke="${c.marks}" stroke-width="7.5" stroke-linecap="round"/>`,
   spots: c => `<g fill="${c.marks}"><ellipse cx="-12" cy="-36" rx="6" ry="8"/><ellipse cx="12" cy="-36" rx="6" ry="8"/><circle cy="-22" r="4.5"/><circle cx="-56" cy="6" r="5"/><circle cx="-54" cy="20" r="4"/><circle cx="56" cy="6" r="5"/><circle cx="54" cy="20" r="4"/></g>`,
@@ -215,17 +226,6 @@ const SIDE_MARKS = {
   heart: c => `<path d="M-22-62C-46-76-34-94-22-84C-10-94 2-76-22-62Z" fill="${c.a}"/>`,
   tuxedo: () => ''
 }
-const NECK = {
-  collar: `<path d="M-36-6Q0 18 36-6" fill="none" stroke="#E2456B" stroke-width="10" stroke-linecap="round"/><circle cy="15" r="9" fill="#FFD25E" stroke="#B97D12" stroke-width="2"/><path d="M-5 16h10M0 16v5" stroke="#8A5A0E" stroke-width="2.5" stroke-linecap="round"/>`,
-  bow: `<path d="M0 12C-14-6-34-4-34 2v22c0 6 20 6 34-10zM0 12C14-6 34-4 34 2v22c0 6-20 6-34-10z" fill="#5B7FE0" stroke="#3A58AB" stroke-width="2.5" stroke-linejoin="round"/><rect x="-7" y="4" width="14" height="17" rx="5" fill="#3A58AB"/>`,
-  bandana: `<path d="M-40-10Q0 14 40-10L34 6 2 48q-2 2-4 0L-34 6z" fill="#F2744E" stroke="#BE4B2B" stroke-width="2.5" stroke-linejoin="round"/><g fill="#FFE9C9"><circle cx="-14" cy="12" r="3.5"/><circle cx="13" cy="13" r="3.5"/><circle cy="26" r="3.5"/></g>`
-}
-const HAT = {
-  flower: `<g transform="translate(34 -42)"><g fill="#FF8FB4" stroke="#D65A86" stroke-width="1.5"><circle cy="-10" r="8"/><circle cx="9.5" cy="-3" r="8"/><circle cx="6" cy="8" r="8"/><circle cx="-6" cy="8" r="8"/><circle cx="-9.5" cy="-3" r="8"/></g><circle r="6.5" fill="#FFD25E"/></g>`,
-  santa: `<path d="M-36-40C-30-82 4-96 30-84C46-78 52-62 50-50L38-58C36-48 36-44 36-40Z" fill="#D9364F" stroke="#9E2238" stroke-width="2.5" stroke-linejoin="round"/><path d="M-38-38Q0-52 38-38" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round"/><circle cx="48" cy="-48" r="9" fill="#fff"/>`,
-  witch: `<path d="M-24-44C-16-70-8-88 14-104C12-94 16-92 24-92C18-80 22-58 26-44Z" fill="#51407F" stroke="#33264F" stroke-width="2.5" stroke-linejoin="round"/><ellipse cy="-43" rx="48" ry="9" fill="#51407F" stroke="#33264F" stroke-width="2.5"/><path d="M-21-52Q2-44 24-52" fill="none" stroke="#FFB35C" stroke-width="7"/>`,
-  party: `<path d="M-22-42L2-98 24-44Q0-34-22-42z" fill="#7C6BE0" stroke="#5546AE" stroke-width="2.5" stroke-linejoin="round"/><path d="M-14-60l26-5M-7-76l13-3" stroke="#FFD25E" stroke-width="6"/><circle cx="2" cy="-98" r="8" fill="#FF8FB4"/>`
-}
 // What a special cat is born with, on its head
 const CROWN = {
   flowers: `<path d="M-40-38Q0-62 40-38" fill="none" stroke="#5FAE74" stroke-width="5" stroke-linecap="round"/>${[[-37, -38, '#FF9CC4'], [-19, -48, '#FFFFFF'], [0, -52, '#C9A6FF'], [19, -48, '#FFFFFF'], [37, -38, '#FF9CC4']].map(([x, y, k]) => blossom(x, y, .82, k, '#FFD25E')).join('')}`,
@@ -234,8 +234,6 @@ const CROWN = {
 const MANE = '<path d="M8-54C-30-62-58-36-62 6C-50-2-46-8-40-20C-40-8-44 2-48 8C-34 0-26-14-22-28C-14-34 0-40 8-54Z" fill="#FF9CC4"/><path d="M8-54C-20-58-42-42-50-14C-36-20-26-34-22-28C-14-34 0-40 8-54Z" fill="#C9A6FF"/><path d="M8-54C-10-54-28-46-36-32C-22-34-8-38 8-54Z" fill="#9FE0F0"/>'
 const HORN = '<path d="M-9-44L6-104L15-45Q3-38-9-44Z" fill="#FFD25E" stroke="#C98E1E" stroke-width="2.5" stroke-linejoin="round"/><path d="M-5-58l18 4M-1-72l12 3M2-86l7 2" stroke="#C98E1E" stroke-width="3" stroke-linecap="round"/>'
 const WING = '<path d="M0 0C14-58 84-88 104-54C114-26 74-4 22-2C64 2 88 26 68 46C44 62 12 34 0 0Z" fill="#E9CBFF" stroke="#B184DE" stroke-width="3" stroke-linejoin="round"/><path d="M12-8C32-44 72-62 86-46C90-30 56-14 12-8ZM14 8C38 10 62 24 56 36C42 44 22 26 14 8Z" fill="#FFD9EC"/><g fill="#FFF3B8"><circle cx="80" cy="-46" r="6"/><circle cx="52" cy="32" r="4.5"/></g>'
-const GLASSES = `<g fill="#fff" fill-opacity=".16" stroke="#C23B5E" stroke-width="5"><circle cx="-27" cy="3" r="21"/><circle cx="27" cy="3" r="21"/><path d="M-6 1q6-5 12 0M-48-1l-14-5M48-1l14-5" fill="none"/></g>`
-export const WEAR = { santa: 'Santa hat', witch: 'Witch hat', none: 'Nothing', collar: 'Bell collar', bow: 'Bow tie', bandana: 'Bandana', flower: 'Flower', party: 'Party hat', glasses: 'Glasses' }
 
 const FX = {
   flake: '<path d="M0-11V11M-9.5-5.5L9.5 5.5M-9.5 5.5L9.5-5.5" stroke="#8FC4F5" stroke-width="3" stroke-linecap="round"/>',
@@ -266,6 +264,7 @@ const MOTION = {
 const MOUSE = '<path d="M-16-8C-34-10-30-24-44-20" fill="none" stroke="#D99AA5" stroke-width="3.5" stroke-linecap="round"/><path d="M-18 0C-22-20 0-28 14-18C24-14 28-8 28-5C26 0 20 0 14 0Z" fill="#A9A3B8" stroke="#6F6882" stroke-width="2.5" stroke-linejoin="round"/><circle cx="8" cy="-21" r="8" fill="#F4B9C2" stroke="#6F6882" stroke-width="2.5"/><path d="M3-4Q9-9 10-16" fill="none" stroke="#E2456B" stroke-width="5"/><circle cx="18" cy="-11" r="2.2" fill="#1D1830"/><circle cx="28" cy="-6" r="2.5" fill="#EE7F8E"/>'
 const fish = 'M-16 0Q-4-13 10 0L20-8V8L10 0Q-4 13-16 0Z'
 const ACTOR = {
+  wool: '<path d="M-54-30Q0-4 54-34M-50-58Q0-30 48-62M-38-90Q4-62 40-84M-56-40Q-10-80 44-96M-62-176Q0-140 62-186M-40-190Q10-210 50-150" fill="none" stroke="#B48CF0" stroke-width="5" stroke-linecap="round"/>',
   arch: `<g fill="none" stroke-width="9">${['#FF7A8A', '#FFB35C', '#FFE36B', '#7BD88F', '#6FB8F5', '#B48CF0'].map((k, i) => `<path d="M${-122 + i * 9} 60a${122 - i * 9} ${122 - i * 9} 0 0 1 ${244 - i * 18} 0" stroke="${k}"/>`).join('')}</g><g fill="#fff"><circle cx="-100" cy="62" r="20"/><circle cx="-122" cy="68" r="14"/><circle cx="-78" cy="68" r="14"/><circle cx="100" cy="62" r="20"/><circle cx="122" cy="68" r="14"/><circle cx="78" cy="68" r="14"/></g>`,
   balls: ['#E2456B', '#5B7FE0', '#F2B33D'].map(k => `<g><circle r="13" fill="${k}"/><path d="M-9-6Q0 0 10-5M-10 3Q0 8 9 5M-3-12Q3 0-2 12" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2"/></g>`).join(''),
   dizzy: [0, 1, 2].map(() => '<path d="M0-9l2.5 6.5 6.5 2.5-6.5 2.5L0 9l-2.5-6.5L-9 0l6.5-2.5z" fill="#FFD25E"/>').join(''),
@@ -390,38 +389,38 @@ function parts(p) {
 
 let made = 0
 function markup(coat, wear, p, live) {
-  if (coat.horn && HAT[wear]) wear = 'bow' // nothing hides a unicorn's horn
+  const on = dressed(wear)
   const c = finish(coat), fancy = !!c.top, id = `cat${++made}`, o = parts(p)
   const at = (k, more = '') => `data-p="${k}"${Object.entries(o[k] ?? {}).map(([a, v]) => ` ${a}="${v}"`).join('')}${more}`
   const fill = k => fancy ? `url(#${id}${k})` : c.fur, blend = (k, from, to, box) => fancy ? `<linearGradient id="${id}${k}" gradientUnits="userSpaceOnUse" x1="0" x2="0" ${box}><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient>` : ''
   const thick = c.plume ? 38 : c.fluffy ? 30 : 20, head = c.fluffy ? FLUFF : HEAD
-  const ringLong = c.rings ? n(118 / c.rings.length) : 0, bare = !HAT[wear] // a hat goes in place of a horn or a crown
+  const ringLong = c.rings ? n(118 / c.rings.length) : 0, bare = !on.head // a hat goes in place of a crown, and a horn pokes through it
   const wing = k => `<g ${at('wing' + k)}>${WING}</g>`
   const tail = k => `<g ${at('tail' + k)} fill="none" stroke-linecap="round" stroke-linejoin="round"><path ${at('tl' + k)} stroke="${c.line}" stroke-width="${thick + 5}"/><path ${at('tc' + k)} stroke="${c.tail}" stroke-width="${thick}"/>${c.pattern === 'tabby' ? `<path ${at('tr' + k)} stroke="${c.marks}" stroke-width="${thick}" stroke-linecap="butt" stroke-dasharray="8 15" stroke-dashoffset="-22"/>` : ''}${(c.rings ?? []).map((ring, i) => `<path ${at('tr' + k)} stroke="${ring}" stroke-width="${thick}" stroke-linecap="${i === c.rings.length - 1 ? 'round' : 'butt'}" stroke-dasharray="${ringLong} 999" stroke-dashoffset="${n(-6 - i * ringLong)}"/>`).join('')}${c.fin ? `<g ${at('fin')}><path d="M-4-3C10-8 20-30 42-28C38-14 34-8 26 0C34 8 38 14 42 28C20 30 10 8-4 3Z" fill="${c.fin}" stroke="${c.line}" stroke-width="2.5" stroke-linejoin="round"/><path d="M12-5L32-20M12 5L32 20" stroke="#fff" stroke-opacity=".7" stroke-width="2.5" stroke-linecap="round"/></g>` : ''}${c.tip !== c.tail ? `<path ${at('tt' + k)} stroke="${c.tip}" stroke-width="${thick}"/>` : ''}</g>`
   const foot = k => `<g ${at('foot' + k)}><ellipse rx="21" ry="12" fill="${c.paws}" stroke="${c.line}" stroke-width="2.5"/><path d="M-6 2v7M6 2v7" stroke="${c.line}" stroke-width="2.5" stroke-linecap="round"/></g>`
-  const limb = k => `<g ${at('leg' + k)}><path ${at('ll' + k)} fill="none" stroke="${c.line}" stroke-width="31" stroke-linecap="round"/><path ${at('lf' + k)} fill="none" stroke="${fill('g')}" stroke-width="26" stroke-linecap="round"/>
+  const limb = k => `<g ${at('leg' + k)}><path ${at('ll' + k)} fill="none" stroke="${c.line}" stroke-width="31" stroke-linecap="round"/><path ${at('lf' + k)} fill="none" stroke="${on.sleeves ?? fill('g')}" stroke-width="26" stroke-linecap="round"/>
     <g ${at('paw' + k)}><ellipse rx="17" ry="12" fill="${c.paws}" stroke="${c.line}" stroke-width="2.5"/><path ${at('toe' + k)} d="M-5 3v6M5 3v6" stroke="${c.line}" stroke-width="2.5" stroke-linecap="round"/><g ${at('pad' + k)} fill="#F2949F"><ellipse cy="3" rx="7" ry="5"/><circle cx="-9" cy="-3" r="2.8"/><circle cx="-3" cy="-6.5" r="2.8"/><circle cx="3" cy="-6.5" r="2.8"/><circle cx="9" cy="-3" r="2.8"/></g></g></g>`
   const ear = k => `<g ${at('ear' + k)}><path d="${EAR}" fill="${k === 'L' && c.pattern === 'patches' ? c.a : k === 'R' && c.pattern === 'patches' ? c.b : c.ears}" stroke="${c.line}" stroke-width="2.5" stroke-linejoin="round"/><path d="${EAR}" transform="translate(1 2)scale(.58)" fill="#F4A9AE"/></g>`
   const eye = k => `<g ${at('eye' + k)}><ellipse rx="16" ry="18" fill="${c.lash === '#2B2440' ? c.line : '#15131F'}"/><ellipse rx="14" ry="16" fill="${k === 'R' ? c.eye2 : c.eye}"/><ellipse ${at('pupil' + k)} ry="13" fill="#1D1830"/><g ${at('glint' + k)} fill="#fff"><circle cx="-5" cy="-7" r="4.8"/><circle cx="5" cy="6" r="2.4"/></g>${c.lashes ? `<path d="${k === 'L' ? 'M-14-8l-9-6M-10-14l-6-9' : 'M14-8l9-6M10-14l6-9'}" stroke="${c.lash}" stroke-width="3.5" stroke-linecap="round"/>` : ''}</g><path ${at('shut' + k)} fill="none" stroke="${c.lash}" stroke-width="4.5" stroke-linecap="round"/>`
-  const sideLimb = k => `<g><path ${at('sl' + k)} fill="none" stroke="${c.line}" stroke-width="28" stroke-linecap="round"/><path ${at('sf' + k)} fill="none" stroke="${k[1] === 'F' ? c.shade : fill('g')}" stroke-width="23" stroke-linecap="round"/><g ${at('sp' + k)}><ellipse rx="16" ry="10" fill="${k[1] === 'F' ? mix(c.paws, c.shade, .5) : c.paws}" stroke="${c.line}" stroke-width="2.5"/><path d="M4 1v6M10 0v5" stroke="${c.line}" stroke-width="2.2" stroke-linecap="round"/></g></g>`
-  const aside = () => `<g ${at('side')}>${c.wings ? `<g ${at('wingSF')}>${WING}</g>` : ''}${sideLimb('hF')}${sideLimb('fF')}<g ${at('trunk')}>${tail('S')}<path d="${SIDE}" fill="${fill('g')}"/><g clip-path="url(#${id}s)">${SIDE_MARKS[c.pattern]?.(c) ?? `<g transform="translate(-4 -24)scale(1.2 .66)">${BODY_MARKS[c.pattern]?.(c) ?? ''}</g>`}<path d="M-80-44Q0-62 80-48V-20H-80Z" fill="${c.bib ? c.pale : c.shade}" opacity="${c.bib ? .9 : .3}"/></g><path d="${SIDE}" fill="none" stroke="${c.line}" stroke-width="2.5"/></g>${sideLimb('hN')}${sideLimb('fN')}${c.wings ? `<g ${at('wingSN')}>${WING}</g>` : ''}</g>`
+  const sideLimb = k => `<g><path ${at('sl' + k)} fill="none" stroke="${c.line}" stroke-width="28" stroke-linecap="round"/><path ${at('sf' + k)} fill="none" stroke="${on.sleeves && k[0] === 'f' ? k[1] === 'F' ? mix(on.sleeves, '#5A5878', .25) : on.sleeves : k[1] === 'F' ? c.shade : fill('g')}" stroke-width="23" stroke-linecap="round"/><g ${at('sp' + k)}><ellipse rx="16" ry="10" fill="${k[1] === 'F' ? mix(c.paws, c.shade, .5) : c.paws}" stroke="${c.line}" stroke-width="2.5"/><path d="M4 1v6M10 0v5" stroke="${c.line}" stroke-width="2.2" stroke-linecap="round"/></g></g>`
+  const aside = () => `<g ${at('side')}>${c.wings ? `<g ${at('wingSF')}>${WING}</g>` : ''}${sideLimb('hF')}${sideLimb('fF')}<g ${at('trunk')}>${tail('S')}<path d="${SIDE}" fill="${fill('g')}"/><g clip-path="url(#${id}s)">${SIDE_MARKS[c.pattern]?.(c) ?? `<g transform="translate(-4 -24)scale(1.2 .66)">${BODY_MARKS[c.pattern]?.(c) ?? ''}</g>`}<path d="M-80-44Q0-62 80-48V-20H-80Z" fill="${c.bib ? c.pale : c.shade}" opacity="${c.bib ? .9 : .3}"/>${on.paintSide ?? ''}</g><path d="${SIDE}" fill="none" stroke="${c.line}" stroke-width="2.5"/></g>${sideLimb('hN')}${sideLimb('fN')}${on.side ? `<g ${at('trunk')}>${on.side}</g>` : ''}${c.wings ? `<g ${at('wingSN')}>${WING}</g>` : ''}</g>`
   return `<defs>${live ? `<clipPath id="${id}s"><path d="${SIDE}"/></clipPath>` : ''}<clipPath id="${id}b"><path ${at('clip')}/></clipPath><clipPath id="${id}h"><path d="${head}"/></clipPath>${blend('f', c.top, c.fur, 'y1="-50" y2="40"')}${blend('g', c.fur, c.low, 'y1="-110" y2="-8"')}</defs>
     <ellipse ${at('shadow')} cy="0" ry="11" fill="#2B2440" opacity=".16"/>
-    <g ${at('all')}>${live ? aside() : ''}<g ${at('front')}>${c.wings ? wing('L') + wing('R') : ''}${tail('B')}
-      <g clip-path="url(#${id}b)"><path ${at('fill')} fill="${fill('g')}"/><g ${at('marks')}>${BODY_MARKS[c.pattern]?.(c) ?? ''}<path d="M62-130V4H-60C10 0 46-34 40-130z" fill="${c.shade}" opacity=".35"/></g>${c.bib ? `<ellipse ${at('bib')} fill="${c.pale}"/>` : ''}</g>
+    <g ${at('all')}>${live ? aside() : ''}<g ${at('front')}>${on.back ? `<g ${at('marks')}>${on.back}</g>` : ''}${c.wings ? wing('L') + wing('R') : ''}${tail('B')}
+      <g clip-path="url(#${id}b)"><path ${at('fill')} fill="${fill('g')}"/><g ${at('marks')}>${BODY_MARKS[c.pattern]?.(c) ?? ''}<path d="M62-130V4H-60C10 0 46-34 40-130z" fill="${c.shade}" opacity=".35"/></g>${c.bib ? `<ellipse ${at('bib')} fill="${c.pale}"/>` : ''}${on.paint ? `<g ${at('marks')}>${on.paint}</g>` : ''}</g>
       <path ${at('edge')} fill="none" stroke="${c.line}" stroke-width="2.5"/>
-      ${foot('L')}${foot('R')}<g data-p="legsBack">${limb('L')}${limb('R')}</g>${tail('F')}</g>
-      <g ${at('neck')}>${c.ruff ? `<path d="M-44-22Q-60-8-54 4L-42 4L-46 21L-29 19L-23 36L-9 28L0 42L9 28L23 36L29 19L46 21L42 4L54 4Q60-8 44-22Z" fill="${c.pale}" stroke="${c.line}" stroke-width="2.5" stroke-linejoin="round"/>` : ''}${NECK[wear] ?? ''}</g>
+      ${foot('L')}${foot('R')}<g data-p="legsBack">${limb('L')}${limb('R')}</g>${on.front ? `<g ${at('marks')}>${on.front}</g>` : ''}${tail('F')}</g>
+      <g ${at('neck')}>${c.ruff ? `<path d="M-44-22Q-60-8-54 4L-42 4L-46 21L-29 19L-23 36L-9 28L0 42L9 28L23 36L29 19L46 21L42 4L54 4Q60-8 44-22Z" fill="${c.pale}" stroke="${c.line}" stroke-width="2.5" stroke-linejoin="round"/>` : ''}${on.neck ?? ''}</g>
       <g ${at('head')}>${ear('L')}${ear('R')}
         <g clip-path="url(#${id}h)"><path d="${head}" fill="${fill('f')}"/><path d="M70-50V60H-50C30 50 56 20 44-50z" fill="${c.shade}" opacity=".3"/><g ${at('hmarks')}>${HEAD_MARKS[c.pattern]?.(c) ?? ''}</g></g>
         <path d="${head}" fill="none" stroke="${c.line}" stroke-width="2.5" stroke-linejoin="round"/>
         <g ${at('face')}>${c.bib && c.pattern !== 'tuxedo' ? `<path d="M0 17C12 10 27 17 26 29C25 40 10 43 0 40C-10 43-25 40-26 29C-27 17-12 10 0 17Z" fill="${c.pale}"/>` : ''}
           <g ${at('blushes')} fill="#F4788C"><ellipse cx="-46" cy="23" rx="9" ry="5.5"/><ellipse cx="46" cy="23" rx="9" ry="5.5"/></g>
           <path d="M-38 24l-38-7M-38 30l-37 3M38 24l38-7M38 30l37 3" stroke="${c.whisker}" stroke-width="2" stroke-linecap="round"/>
-          ${eye('L')}${eye('R')}<path ${at('open')} fill="#8E2F47"/><path ${at('tongue')} fill="#F58A9B"/>
+          ${on.under ?? ''}${eye('L')}${eye('R')}<path ${at('open')} fill="#8E2F47"/><path ${at('tongue')} fill="#F58A9B"/>
           <path d="M0 21v4.5q-7 8-13 1M0 25.5q7 8 13 1" fill="none" stroke="${c.mouth}" stroke-width="3" stroke-linecap="round"/>
-          <path d="M-7 15Q0 12 7 15Q6 21 0 23Q-6 21-7 15Z" fill="#EE7F8E"/>${wear === 'glasses' ? GLASSES : ''}</g>
-        ${c.horn ? MANE + (bare ? HORN : '') : ''}${bare ? CROWN[c.crown] ?? '' : ''}${HAT[wear] ?? ''}</g>
+          <path d="M-7 15Q0 12 7 15Q6 21 0 23Q-6 21-7 15Z" fill="#EE7F8E"/>${on.face ?? ''}</g>
+        ${c.horn ? MANE : ''}${bare ? CROWN[c.crown] ?? '' : on.head}${c.horn ? HORN : ''}${on.over ?? ''}</g>
       <g ${at('legsFront')}></g></g>`
 }
 const still = (base, more) => ({ ...POSES[base], sway: 0, beat: 0, side: 0, dir: 1, stride: 0, going: 0, air: -1, grip: null, low: 0, tilt: 0, ...more })
@@ -429,19 +428,20 @@ const coatOf = look => typeof look === 'string' ? COATS[look] : look
 
 // A still picture, for cards and headings
 export const MOODS = { awake: ['sit'], face: ['sit', { tl: .3 }], happy: ['sit', { happy: 1, blush: 1 }], asleep: ['curl'], loaf: ['loaf'] }
+// wear: a list of ids from OUTFITS, or a single one
 export const catPicture = (look, mood = 'awake', wear = 'none') =>
-  `<svg viewBox="${mood === 'asleep' ? '-124 -140 248 164' : mood === 'face' ? '-82 -240 164 142' : '-120 -240 240 254'}" aria-hidden="true">${markup(coatOf(look), wear, still(...MOODS[mood]))}</svg>`
+  `<svg viewBox="${mood === 'awake' && dressed(wear).head ? '-130 -276 260 290' : mood === 'asleep' ? '-124 -140 248 164' : mood === 'face' ? '-82 -240 164 142' : '-120 -240 240 254'}" aria-hidden="true">${markup(coatOf(look), wear, still(...MOODS[mood]))}</svg>`
 
 // ---- A living cat ----
 // svg: an empty <svg> with its viewBox set. It stops by itself when the svg leaves the page.
-// Options: look, wear, rest ('sit', 'loaf', 'curl' or 'peek'), at: { x, y, scale }, onact(name),
+// Options: look, wear (a list of ids from OUTFITS), rest ('sit', 'loaf', 'curl' or 'peek'), at: { x, y, scale }, onact(name),
 // places: { name: { x, y, scale, rest, act, quiet } } it may wander between (but not to a quiet one), and place: where it starts,
 // only: the one list of things it does by itself, wait: seconds before the first, light: fewer frames, for many cats at once,
 // shy (only small, quiet moves) and dozy (purrs in its sleep instead of waking when tapped)
 export function liveCat(svg, options) {
   const cfg = { look: 'ginger', wear: 'none', rest: 'sit', at: { x: 0, y: 0, scale: 1 }, only: null, wait: 3, light: false, shy: false, dozy: false, onact() {}, ...options }
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
-  svg.innerHTML = `<g data-mouse visibility="hidden"><rect x="-50" y="-44" width="96" height="58" fill="transparent"/>${MOUSE}</g><g data-cat transform="translate(${cfg.at.x} ${cfg.at.y})scale(${cfg.at.scale})"><g data-body></g><g data-toy visibility="hidden"><path data-string fill="none" stroke="#6B5B4B" stroke-width="2.5"/><g data-feather>${FEATHER}</g></g><g data-actor visibility="hidden"></g><g data-fx></g></g>`
+  svg.innerHTML = `<g data-behind></g><g data-mouse visibility="hidden"><rect x="-50" y="-44" width="96" height="58" fill="transparent"/>${MOUSE}</g><g data-cat transform="translate(${cfg.at.x} ${cfg.at.y})scale(${cfg.at.scale})"><g data-body></g><g data-toy visibility="hidden"><path data-string fill="none" stroke="#6B5B4B" stroke-width="2.5"/><g data-feather>${FEATHER}</g></g><g data-actor visibility="hidden"></g><g data-fx></g></g><g data-before></g>`
   const area = svg.parentNode // touches anywhere near the cat are noticed
   const $ = s => svg.querySelector(s), body = $('[data-body]'), fxLayer = $('[data-fx]'), holder = $('[data-cat]'), actorLayer = $('[data-actor]')
   const pos = still(cfg.rest), vel = {}, KEYS = Object.keys(SIT)
@@ -460,7 +460,7 @@ export function liveCat(svg, options) {
     mouseLayer.setAttribute('transform', `translate(${n(mouse.x)} ${n(446 - sin(mouse.hop / .5 * PI) * 34 - (still ? 0 : abs(sin(mouse.t * 18)) * 3))})`)
     mouseLayer.setAttribute('opacity', n(clamp(min(mouse.x - 264, 504 - mouse.x) / 14, 0, 1)))
   }
-  let look = null, toy = null, bat = null, frame = 0, before = 0, odd = made % 2 > 0, // cats side by side draw on different frames
+  let game = null, look = null, toy = null, bat = null, frame = 0, before = 0, odd = made % 2 > 0, // cats side by side draw on different frames
      bits = []
 
   function dress() {
@@ -491,10 +491,11 @@ export function liveCat(svg, options) {
 
   function aim(t) {
     const want = { ...POSES[cfg.rest] }
-    if (trip) {
-      const { by } = trip.step, d = trip.dir
+    const way = trip ?? game?.run
+    if (way) {
+      const { by } = way.step, d = way.dir
       Object.assign(want, POSES.side, { lx: d * .85, gx: d * .6, hx: d * 62, hr: by === 'climb' ? d * 62 : -here.turn * .7, hy: -124 + pos.low * .8 + sin(pos.stride * 4 * PI) * 2.5 })
-      if (trip.ready > 0) Object.assign(want, { ly: -.8, gy: -.9, pupil: 1, el: -6, er: -6 })
+      if (way.ready > 0) Object.assign(want, { ly: -.8, gy: -.9, pupil: 1, el: -6, er: -6 })
     } else if (toy) {
       Object.assign(want, POSES[toy.y < -150 ? 'reach' : 'crouch'])
       want.lx = want.gx = clamp((toy.x - want.hx) / 90, -1, 1); want.ly = want.gy = clamp((toy.y + 20 - want.hy) / 80, -1, 1)
@@ -504,6 +505,9 @@ export function liveCat(svg, options) {
         const dx = toy.x - sx, dy = toy.y + 28 - sy, d = Math.hypot(dx, dy) || 1, r = min(d, 92)
         if (reach) { want[left ? 'plx' : 'prx'] = sx + dx / d * r; want[left ? 'ply' : 'pry'] = min(0, sy + dy / d * r + 10); want.pads = 1 }
       }
+    } else if (game) {
+      if (!game.home) Object.assign(want, POSES[game.y < 400 ? 'sit' : 'crouch'])
+      want.lx = want.gx = clamp((game.x - here.x) / 120, -1, 1); want.ly = want.gy = clamp((game.y - here.y + 150 * here.scale) / 130, -1, 1); want.pupil = 1; want.wag = 20
     } else if (mouse && cfg.rest !== 'curl') {
       want.lx = want.gx = clamp((mouse.x - here.x) / 110, -1, 1); want.ly = want.gy = .4; want.pupil = 1; want.el = want.er = -8; want.ta -= 20; want.wag = 16
     } else if (look && cfg.rest !== 'curl') { want.lx = look.x * .75; want.ly = look.y * .7; want.gx = look.x; want.gy = look.y; want.pupil = .75 }
@@ -516,6 +520,7 @@ export function liveCat(svg, options) {
       if (act.watch?.(act.t) && act.spot) { want.lx = want.gx = clamp((act.spot[0] - want.hx) / 90, -1, 1); want.ly = want.gy = clamp((act.spot[1] - want.hy) / 90, -1, 1) }
       if (toy && act.name === 'pounce') want.lx = want.gx = clamp(toy.x / 90, -1, 1)
       act.move?.(act.t, want)
+      if (act.dir < 0 && act.t < act.side) for (const k of ['hx', 'hr', 'lx', 'gx']) want[k] *= -1
     } else if (petting > 0) {
       want.happy = cfg.rest === 'curl' ? .6 : 1; want.open = 0; want.blush = 1; want.gx = want.gy = 0
       if (look) { want.hx += look.x * 13; want.hr += look.x * 11; want.hy -= cfg.rest === 'sit' ? 5 : 2; want.lx = look.x * .5; want.ly = look.y * .3 }
@@ -530,8 +535,8 @@ export function liveCat(svg, options) {
     if (!act && pos.roll > 180) pos.roll -= 360
     pos.air = -1; pos.grip = act?.grip?.(act.t) ?? null
     let low = 0, turn = 0, going = 0
-    const sideways = trip ? 1 : act?.side > act?.t ? 1 : 0
-    if (act?.side) pos.dir = 1
+    const sideways = trip || game?.run ? 1 : act?.side > act?.t ? 1 : 0
+    if (act?.side) pos.dir = act.dir ?? 1
     if (trip && !(pos.side < 1)) {
       const { from, step: to } = trip
       if (trip.ready > 0) { trip.ready -= dt; low = 16; pos.beat += dt * 9 } // gathers itself to jump
@@ -546,15 +551,16 @@ export function liveCat(svg, options) {
         if (k === 1) arrive()
       }
     } else if (trip) { /* turning to go */
-    } else if (cfg.places && !toy && !act && petting <= 0 && !down && (wander -= dt) < 0) {
+    } else if (cfg.places && !toy && !game && !act && petting <= 0 && !down && (wander -= dt) < 0) {
       const names = Object.keys(cfg.places).filter(k => k !== place && !cfg.places[k].quiet)
       if (names.length) go(pick(names))
     }
+    if (game && drive(dt)) going = 1
     pos.side = calm ? sideways : clamp(pos.side + (sideways ? dt : -dt) / .24, 0, 1)
     const soon = min(1, dt * 14)
     pos.low += (low - pos.low) * soon; pos.going += (going - pos.going) * soon
-    here.turn += ((trip ? turn : act?.t < act?.side - .4 ? act.turn ?? 0 : 0) - here.turn) * min(1, dt * 10); pos.tilt = abs(here.turn)
-    if (trip) { /* busy */ } else if (act) {
+    here.turn += ((trip || game?.run ? turn : act?.t < act?.side - .4 ? act.turn ?? 0 : 0) - here.turn) * min(1, dt * 10); pos.tilt = abs(here.turn)
+    if (trip || game?.run) { /* busy */ } else if (act) {
       const was = act.t; act.t += dt
       for (const [at, kind] of act.fx ?? []) if (was <= at && act.t > at) { if (kind === 'sand') { for (const side of [-1, 1]) puff(kind, side * (46 + random() * 18), -16); continue }
         if (kind === 'magic') {
@@ -570,6 +576,7 @@ export function liveCat(svg, options) {
     } else if (toy) {
       if (bat) { bat.t += dt; if (bat.t > .5) bat = null }
       else if ((next -= dt) < 0) { next = .25 + random() * .6; if (toy.y < -120 && random() < .22) play('pounce'); else bat = { t: 0, side: toy.x < pos.hx ? -1 : 1 } }
+    } else if (game) { /* drive decides what it does */
     } else if (petting <= 0 && (next -= dt) < 0) {
       next = 3 + random() * 4
       if (coatOf(cfg.look).twinkle) { puff('star', ...crown(-60, -30)); puff('star', ...crown(64, 40)) }
@@ -606,7 +613,7 @@ export function liveCat(svg, options) {
     if (blinkAt < .14 && !calm) pos.open = 0
     purr += ((petting > 0 || act?.purr ? 1 : 0) - purr) * min(1, dt * 5)
     if (!calm) pos.hx += sin(time * 75) * purr * .8
-    draw(); Object.assign(pos, real); stand(); scurry(dt)
+    draw(); Object.assign(pos, real); stand(); if (game) showToy(dt); else scurry(dt)
     for (const b of bits) { b.t += dt; b.vy += b.g * dt; b.x += (b.vx + b.drift * sin(b.t * 4 + b.size * 9)) * dt; b.y += b.vy * dt; const k = b.t / b.life; b.el.setAttribute('transform', `translate(${n(b.x)} ${n(b.y)})scale(${n(b.size * min(1, k * 6) * 100) / 100})`); b.el.setAttribute('opacity', n(min(1, (1 - k) * 3))); if (k >= 1) b.el.remove() }
     bits = bits.filter(b => b.t < b.life)
     if (toy) {
@@ -626,7 +633,7 @@ export function liveCat(svg, options) {
   // steps to take, each by walking, a leap, a climb or the cat flap.
   function go(name, then) {
     const to = cfg.places?.[name]; if (!to) return false
-    if (toy) setToy(false)
+    setToy(false)
     if (trip && !trip.free) { trip.after = [name, then]; return true } // part way up something: finish that first
     act = null; queue = []; petting = 0; actorLayer.setAttribute('visibility', 'hidden'); wander = 14 + random() * 14
     if (name === place && !trip) { cfg.rest = to.rest ?? 'sit'; if (then ?? to.act) play(then ?? to.act, true); return true }
@@ -643,7 +650,7 @@ export function liveCat(svg, options) {
     trip.gone = trip.leaving-- <= 0
     const dir = step.dir ?? (abs(step.x - here.x) < 6 ? trip.dir ?? 1 : Math.sign(step.x - here.x)), leap = step.by === 'leap'
     Object.assign(trip, {
-      step, from, t: 0, dir, high: leap ? max(40, 50 + (here.y - step.y) * .2) : 0, ready: leap && step.y < here.y - 60 ? .5 : 0,
+      step, from, t: 0, dir, high: leap ? max(40, 50 + (here.y - step.y) * .2) : 0, ready: leap && (trip.done || step.y < here.y - 60) ? .5 : 0,
       time: leap ? .42 + far / 900 : step.by === 'climb' ? .1 + far / 95 : step.by ? .4 : .05 + far / (165 * (here.scale + step.scale) / 2),
       free: !step.by && from.by !== 'flap' && trip.gone && trip.steps.length >= trip.left // still on the floor, so it can change its mind
     })
@@ -651,17 +658,155 @@ export function liveCat(svg, options) {
   }
   function arrive() {
     if (trip.steps.length) return setOff()
-    const { to, after } = trip, then = trip.then ?? to.act
+    const trip0 = trip, { to, after } = trip, then = trip.then ?? to.act
     here = { ...here, x: to.x, y: to.y, scale: to.scale }; cfg.rest = to.rest ?? 'sit'; trip = null; next = 2
-    if (after) go(...after)
+    if (trip0.done) trip0.done()
+    else if (after) go(...after)
     else if (then) play(then, true)
   }
-  function setToy(on) { toy = on && !calm ? { x: 60, y: -150, held: false } : null; bat = null; act = null; $('[data-toy]').setAttribute('visibility', toy ? 'visible' : 'hidden') }
+// Give it a toy by name, or take it away with false
+  function setToy(name) {
+    if (name === true) name = 'feather'
+    if (game) { game = null; behind.innerHTML = before_.innerHTML = '' }
+    if (toy) { toy = null; $('[data-toy]').setAttribute('visibility', 'hidden') }
+    down = null
+    if (!TOYS[name]) return
+    bat = null; act = null; queue = []; petting = 0
+    if (place && place !== 'rug' && cfg.places?.rug && !trip) go('rug')
+    else cfg.rest = 'sit'
+    if (name === 'feather') { if (!calm) { toy = { x: 60, y: -150, held: false }; $('[data-toy]').setAttribute('visibility', 'visible') } return }
+    const home = name === 'cardboard' || name === 'tunnel'
+    game = { id: name, home, x: home ? 400 : here.x < 400 ? 600 : 200, y: home ? 540 : 535, vx: 0, vy: 0, t: 0, wait: .8, spin: 0, trail: [], bubbles: [], score: 0 }
+    behind.innerHTML = name === 'laser' || name === 'bubbles' ? '' : `<g data-thing><ellipse rx="${{ cardboard: 100, tunnel: 168 }[name] ?? 30}" ry="8" fill="#2B2440" opacity=".16"/><g data-flip>${TOY_ART[name]}</g></g>`
+    before_.innerHTML = name === 'laser' ? '<g data-thing><circle r="20" fill="#FF4F6D" opacity=".25"/><circle r="9" fill="#FF4F6D"/><circle r="4" fill="#fff"/></g>'
+      : name === 'yarn' ? '' : home ? `<g data-front>${TOY_FRONT[name]}</g>` : ''
+    if (name === 'yarn') behind.insertAdjacentHTML('afterbegin', '<path data-thread fill="none" stroke="#B48CF0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>')
+    showToy(0)
+    if (calm) { game.still = true; Object.assign(pos, still('sit', { happy: 1, blush: 1 })); draw() }
+  }
+  const behind = $('[data-behind]'), before_ = $('[data-before]')
+  const floorScale = y => 1.2 + (y - 522) / 260
+  // Walks towards x, y on the floor. True while it is on its way.
+  function chase(x, y, dt, near = 84) {
+    const dx = clamp(x, 110, 690) - here.x, dy = clamp(y, 480, 560) - here.y, far = Math.hypot(dx, dy)
+    if (far < near * here.scale) { game.run = null; return false }
+    const dir = abs(dx) < 8 ? pos.dir : Math.sign(dx)
+    game.run ??= { step: {}, ready: 0 }; game.run.dir = dir
+    if (pos.dir !== dir) { pos.dir = dir; if (pos.side === 1) pos.side = .5 }
+    if (pos.side < 1) return false
+    const go = min(far, (190 + min(120, far * .4)) * dt)
+    here.x = clamp(here.x + dx / far * go, 110, 690); here.y += dy / far * go; here.scale = floorScale(here.y); place = null
+    pos.stride += go / (88 * here.scale)
+    return true
+  }
+  // One leap onto something, then what to do there
+  function spring(x, y, done) {
+    const land = { x: clamp(x, 110, 690), y: clamp(y, 480, 560) }; land.scale = floorScale(land.y)
+    game.run = null; place = null
+    trip = { steps: [{ ...land, by: 'leap' }], left: 0, leaving: 9, to: land, done }; setOff()
+  }
+  const dart = () => { const x = here.x < 400 ? 520 + random() * 180 : 100 + random() * 180; game.aim = { x, y: 490 + random() * 65 } }
+  // Moves the toy, and decides what the cat does about it. True while the cat is walking.
+  function drive(dt) {
+    const g = game; if (g.still) return false
+    g.t += dt; g.wait -= dt
+    if (g.home) return house(dt)
+    if (g.id === 'bubbles') return bubbles(dt)
+    const free = !act && !trip && g.wait < 0, pinned = act && g.caught
+    if (g.id === 'ball' || g.id === 'yarn') {
+      if (g.held) { g.vx = (g.held.x - g.x) / .12; g.vy = 0; g.x += (g.held.x - g.x) * min(1, dt * 14); g.y += (clamp(g.held.y, 490, 570) - g.y) * min(1, dt * 14) }
+      else { g.x += g.vx * dt; g.vx *= Math.exp(-dt * .7); if (g.x < 60 || g.x > 740) { g.x = clamp(g.x, 60, 740); g.vx *= -.75 } }
+      if (free && !chase(g.x, g.y, dt) && !g.run) {
+        g.score++; g.wait = .7
+        if (g.id === 'yarn' && g.score % 4 === 0) { g.trail = []; g.vx = 0; play('tangled'); return false }
+        play('swat', true); act.dir = g.x < here.x ? -1 : 1; cfg.onact('bat')
+        g.vx = (g.x < 230 ? 1 : g.x > 570 ? -1 : act.dir) * (330 + random() * 260); g.hop = .5
+      }
+      g.hop = max(0, (g.hop ?? 0) - dt)
+      return !!g.run && pos.side === 1
+    }
+    // mouse, fish and laser: run about, and get pounced on
+    if (g.held) { g.caught = false; const quick = min(1, dt * (g.id === 'laser' ? 30 : 9)); const x = g.held.x - g.x; if (abs(x) > 4) g.way = Math.sign(x); g.x += x * quick; g.y += ((g.id === 'laser' ? g.held.y : clamp(g.held.y, 490, 565)) - g.y) * quick; g.fast = abs(x) > 8 }
+    else if (pinned || (trip?.done && !g.slip)) g.fast = false // being pounced on
+    else {
+      if (g.caught) { g.caught = false; dart() }
+      if (!g.aim || (g.rest = (g.rest ?? 1) - dt) < 0 && !g.fast) { g.rest = .8 + random() * 1.4; g.aim = g.id === 'laser' && random() < .35 ? { x: 150 + random() * 500, y: 230 + random() * 120 } : { x: 90 + random() * 620, y: 490 + random() * 65 } }
+      const dx = g.aim.x - g.x, dy = g.aim.y - g.y, far = Math.hypot(dx, dy), go = { mouse: 270, laser: 620, fish: 150 }[g.id] * dt
+      g.fast = far > 4; if (g.fast) { g.x += dx / far * min(far, go); g.y += dy / far * min(far, go); if (abs(dx) > 3) g.way = Math.sign(dx) }
+    }
+    if (!free) return false
+    if (g.y < 440) { // high on the wall
+      if (!chase(g.x, 500, dt, 40) && !g.run) { play('swipe', true); g.wait = 1.1 }
+    } else if (!chase(g.x, g.y, dt, 165) && !g.run) {
+      g.wait = .4; g.slip = random() < .25 // now and then it gets away
+      spring(g.x, g.y + 4, () => {
+        if (game !== g) return
+        if (Math.hypot(g.x - here.x, g.y - here.y) > 90) { play('puzzled', true); g.wait = .2; return } // it got away
+        if (g.id === 'laser') { play('puzzled', true); g.rest = .9; g.aim = { x: g.x, y: g.y } }
+        else { g.caught = true; g.x = here.x + (g.id === 'fish' ? 14 : 0); g.y = here.y + 6; g.score++; play(g.id === 'fish' ? 'bunnykick' : 'catch', true); cfg.onact('caught') }
+      })
+    }
+    return !!g.run && pos.side === 1
+  }
+  function bubbles(dt) {
+    const g = game
+    if ((g.more = (g.more ?? 0) - dt) < 0 && g.bubbles.length < 5) { g.more = 1.1; blow(here.x + spread(420), 470) }
+    for (const b of g.bubbles) { b.t += dt; b.y -= (34 + b.size * 12) * dt; b.x += sin(b.t * 2 + b.size * 9) * 26 * dt; if (b.y < 30) b.gone = true }
+    const low = g.bubbles.filter(b => b.y > 190 && b.t > .7).sort((a, b) => abs(a.x - here.x) - abs(b.x - here.x))[0]
+    if (low) { g.x = low.x; g.y = low.y }
+    if (act?.name === 'swipe' && act.t > .2 && act.t < .6) for (const b of g.bubbles) if (abs(b.x - here.x) < 90 && b.y > here.y - 330 * here.scale) pop(b)
+    if (!low || act || trip || g.wait > 0) return false
+    if (!chase(low.x, 520, dt, 46) && !g.run) { play('swipe', true); g.wait = 1 }
+    return !!g.run && pos.side === 1
+  }
+  function blow(x, y) {
+    if (calm || game.bubbles.length > 11) return
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'g'), size = .9 + random() * 1.5
+    el.innerHTML = FX.bubble; before_.append(el); game.bubbles.push({ el, x: clamp(x, 60, 740), y, size: size * 1.7, t: 0 })
+  }
+  function pop(b) { if (b.gone) return; b.gone = true; game.score++; puff('star', (b.x - here.x) / here.scale, (b.y - here.y) / here.scale); cfg.onact('pop') }
+  // The cardboard box and the tunnel stay where they are, and the cat goes in
+  function house(dt) {
+    const g = game; if (act || trip) return false
+    if (g.id === 'cardboard') {
+      if (!g.in) { if (g.wait < 0) { g.in = true; g.y = 540; const s = floorScale(522); trip = { steps: [{ x: 400, y: 536, scale: s, by: 'leap' }], left: 0, leaving: 9, to: { x: 400, y: 536, scale: s }, done: () => { place = null; if (game === g) { g.wait = 0; cfg.onact('inbox') } } }; setOff() } return false }
+      if (g.wait < 0) { g.wait = 3 + random() * 3; play('peepbox', true) }
+      return false
+    }
+    // through the tunnel and out of the other end
+    if (g.wait > 0 && !g.run) return false
+    g.goal ??= here.x < 400 ? 690 : 110
+    if (!g.run && (here.x > 180 && here.x < 620) && !g.lined) g.goal = here.x < 400 ? 110 : 690
+    const on = chase(g.goal, 522, dt, 12); g.lined = true
+    here.scale = floorScale(here.y) * (1 - .3 * clamp((250 - abs(here.x - 400)) / 70, 0, 1)) // ducks to fit
+    if (!on && !g.run) { g.through = true; g.goal = g.goal < 400 ? 690 : 110; g.wait = 1.4 + random() * 2; cfg.onact('tunnel'); play(pick(['hello', 'joy', 'glance']), true) }
+    return !!g.run && pos.side === 1
+  }
+  function showToy(dt) {
+    const g = game, thing = svg.querySelector('[data-thing]')
+    for (const b of g.bubbles) { if (b.gone) b.el.remove(); else b.el.setAttribute('transform', `translate(${n(b.x)} ${n(b.y)})scale(${n(b.size * min(1, b.t * 3) * 100) / 100})`) }
+    g.bubbles = g.bubbles.filter(b => !b.gone)
+    if (!thing) return
+    if (!g.home && g.id !== 'laser' && !calm) { const layer = g.caught || g.y > here.y ? before_ : behind; if (thing.parentNode !== layer) layer.append(thing) }
+    const size = g.id === 'laser' ? 1 : g.home ? 1.2 : floorScale(g.y) * .85, hop = (g.hop > 0 ? sin(g.hop / .5 * PI) * 46 : 0) + (g.id === 'fish' && (g.fast || g.caught) ? abs(sin(g.t * 9)) * 18 : 0)
+    thing.setAttribute('transform', `translate(${n(g.x)} ${n(g.y)})scale(${n(size * 100) / 100})`)
+    svg.querySelector('[data-front]')?.setAttribute('transform', `translate(${n(g.x)} ${n(g.y)})scale(1.2 ${n((1.2 + (g.id === 'tunnel' && g.run && abs(here.x - 400) < 170 ? sin(g.t * 16) * .04 : 0)) * 100) / 100})`)
+    const flip = svg.querySelector('[data-flip]')
+    if (!flip || g.home) return
+    const wobble = g.id === 'fish' ? sin(g.t * 9) * (g.fast || g.caught ? 16 : 3) : g.fast ? sin(g.t * 40) * 3 : 0
+    flip.setAttribute('transform', `translate(0 ${n(-hop)})scale(${g.way < 0 ? -1 : 1} 1)rotate(${n(wobble)})`)
+    const spin = flip.querySelector('[data-spin]')
+    if (spin) { g.spin += (g.x - (g.was ?? g.x)) / (24 * size) * 57; g.was = g.x; spin.setAttribute('transform', `rotate(${n(g.spin)})`) }
+    if (g.id === 'yarn') {
+      const end = g.trail.at(-1); if (!end || Math.hypot(end[0] - g.x, end[1] - g.y) > 16) { g.trail.push([g.x, g.y - 3 + sin(g.x * .05) * 7]); if (g.trail.length > 40) g.trail.shift() }
+      svg.querySelector('[data-thread]').setAttribute('d', 'M' + g.trail.map(p => p.map(n).join(' ')).join('L'))
+    }
+  }
   function tick(now) {
     if (!svg.isConnected) return stop()
     frame = requestAnimationFrame(tick)
     // a resting cat is drawn on every other frame, to save the battery
-    const resting = !mouse && !trip && !act && !toy && petting <= 0 && !bits.length
+    const resting = !mouse && !trip && !act && !toy && !game && petting <= 0 && !bits.length
     if ((resting || cfg.light) && (odd = !odd)) return
     const dt = min(.05, (now - before) / 1000); before = now
     if (dt > 0) step(dt)
@@ -688,9 +833,20 @@ export function liveCat(svg, options) {
   let down = null, boops = 0, boopAt = -9
   const where = e => { const r = (down?.box ?? svg.getBoundingClientRect()), v = svg.viewBox.baseVal, k = min(r.width / v.width, r.height / v.height); return [((e.clientX - r.left - (r.width - v.width * k) / 2) / k + v.x - here.x) / here.scale, ((e.clientY - r.top - (r.height - v.height * k) / 2) / k + v.y - here.y) / here.scale] }
   const watch = (x, y) => { look = { x: clamp((x - pos.hx) / 110, -1, 1), y: clamp((y - pos.hy) / 110, -1, 1) } }
+  // A finger on the toy, in room measurements
+  function touch(e, start) {
+    const box = (down ??= { box: svg.getBoundingClientRect() }, where(e)), x = here.x + box[0] * here.scale, y = here.y + box[1] * here.scale, g = game
+    if (g.still) return
+    if (g.id === 'cardboard') { if (g.in && !act && !trip) { g.wait = 4; play('peepbox', true) } else g.wait = min(g.wait, 0) }
+    else if (g.id === 'tunnel') g.wait = 0
+    else if (g.id === 'bubbles') { if (!start) return; const hit = g.bubbles.find(b => Math.hypot(b.x - x, b.y - y) < b.size * 10 + 14); if (hit) pop(hit); else for (const d of [-26, 4, 30]) blow(x + d, y + d * .4) }
+    else { if (start) area.setPointerCapture(e.pointerId); g.held = { x: clamp(x, 50, 750), y: clamp(y, 60, 575) } }
+  }
   const on = {
     pointerdown(e) {
-      if (e.target.closest('button, [data-act]') || trip) return
+      if (e.target.closest('button, [data-act]')) return
+      if (game) return touch(e, true)
+      if (trip) return
       wander = max(wander, 10)
       if (mouse && e.target.closest('[data-mouse]')) { mouse.hop = .5; mouse.fast = 2.6; cfg.onact('mouse'); if (!toy && cfg.rest === 'sit') play('eek', true); return }
       const box = svg.getBoundingClientRect(); down = { box }
@@ -700,6 +856,7 @@ export function liveCat(svg, options) {
       if (toy) Object.assign(toy, { held: true, x, y }); else watch(x, y)
     },
     pointermove(e) {
+      if (game) { if (game.held || (e.pointerType === 'mouse' && game.id === 'laser')) touch(e); return }
       const [x, y] = where(e)
       if (toy) { if (down || e.pointerType === 'mouse') Object.assign(toy, { held: true, x, y }); return }
       if (down || e.pointerType === 'mouse') watch(x, y)
@@ -714,6 +871,7 @@ export function liveCat(svg, options) {
       else if (stroked > 500 && y > pos.hy + 55 && cfg.rest === 'sit' && !act) play('tummy')
     },
     pointerup() {
+      if (game) { down = null; game.held = null; game.wait = min(game.wait, .3); return }
       if (!down) return
       const { x, y, hit, tail, moved } = down; down = null
       if (toy) { toy.held = false; return }
@@ -729,8 +887,8 @@ export function liveCat(svg, options) {
       }
       setTimeout(() => { if (!down) look = null }, 900)
     },
-    pointercancel() { down = null; look = null; if (toy) toy.held = false },
-    pointerleave(e) { if (e.pointerType === 'mouse' && !down) { look = null; if (toy) toy.held = false } }
+    pointercancel() { down = null; look = null; if (game) game.held = null; if (toy) toy.held = false },
+    pointerleave(e) { if (e.pointerType === 'mouse' && !down) { look = null; if (game) game.held = null; if (toy) toy.held = false } }
   }
   for (const k in on) area.addEventListener(k, on[k])
   const wake = () => { cancelAnimationFrame(frame); if (!document.hidden && !calm) { before = performance.now(); frame = requestAnimationFrame(tick) } }
@@ -740,10 +898,11 @@ export function liveCat(svg, options) {
 
   return {
     play, go, mouse: sendMouse,
-    rest(name) { cfg.rest = name; act = null; next = 1.5; if (toy) setToy(false); if (calm) { Object.assign(pos, POSES[name]); draw() } },
+    rest(name) { cfg.rest = name; act = null; next = 1.5; if (toy || game) setToy(false); if (calm) { Object.assign(pos, POSES[name]); draw() } },
     toy: setToy,
-    wear(change) { Object.assign(cfg, change); dress() },
-    get resting() { return cfg.rest }, get playing() { return !!toy }, get place() { return place },
+    // what it wears, or { look, wear } to change both
+    wear(change) { Object.assign(cfg, Array.isArray(change) ? { wear: change } : change); dress() },
+    get resting() { return cfg.rest }, get playing() { return toy ? 'feather' : game?.id ?? null }, get place() { return place },
     step, // for tests: move on by hand
     stop
   }
