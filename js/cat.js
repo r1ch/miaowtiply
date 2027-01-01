@@ -842,7 +842,7 @@ export function liveCat(svg, options) {
 // Give it a toy by name, or take it away with false
   function setToy(name) {
     if (name === true) name = 'feather'
-    if (game) { if (calm && game.home) { here = { turn: 0, ...cfg.places?.rug ?? cfg.at }; place = 'rug'; pos.tuck = 0; Object.assign(pos, POSES.sit); draw(); stand() } game = null; goIn(''); if (trip?.boxed) { const down = { x: here.x, y: 536, scale: floorScale(522), by: 'leap' }, up = trip.step.by; trip = null; if (up) { trip = { steps: [down], left: 0, leaving: 9, to: down }; setOff() } } /* hops down */ behind.innerHTML = before_.innerHTML = '' }
+    if (game) { if (calm && game.home) { here = { turn: 0, ...cfg.places?.rug ?? cfg.at }; place = 'rug'; pos.tuck = 0; Object.assign(pos, POSES.sit); draw(); stand() } game = null; goIn(''); if (trip?.boxed) { const down = { x: here.x, y: 536, scale: floorScale(522), by: 'leap' }, up = trip.step.by; trip = null; if (up) { trip = { steps: [down], left: 0, leaving: 9, to: down }; setOff() } } /* hops down */ behind.innerHTML = before_.innerHTML = ''; if (act?.name === 'peepbox') act = null } // no hiding without a box
     if (toy) { toy = null; $('[data-toy]').setAttribute('visibility', 'hidden') }
     down = null
     if (!TOYS[name]) return
