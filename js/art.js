@@ -38,16 +38,33 @@ export const spot = ({ level, lap }) => level === 'hiding' ? null
   : { rest: 'sit', at: PLACES.rug }
 
 // Places a cat that is out and about can go, once they are in the home
+// way: how it gets there from the floor, out: how it gets back down
+const FLOOR = { x: 585, y: 500, scale: 1.1 }
 const PLACES = {
   rug: { x: 405, y: 522, scale: 1.3 },
   bed: { x: 172, y: 520, scale: 1.02, rest: 'curl' },
-  post: { x: 464, y: 464, scale: 1.08, act: 'scratch' },
-  perch: { x: 400, y: 252, scale: .8, rest: 'loaf' },
-  tree: { x: 685, y: 150, scale: .68, rest: 'loaf' },
-  litter: { x: 668, y: 514, scale: .92, quiet: true, act: 'dig' },   // in the tray
+  post: { x: 548, y: 466, scale: 1.05, act: 'scratch' },
+  perch: {
+    x: 400, y: 252, scale: .8, rest: 'loaf', by: 'leap', out: [{ x: 430, y: 500, scale: 1.2, by: 'leap' }],
+    // by way of the scratching post, if there is one
+    way: has => has.post ? [{ x: 510, y: 474, scale: 1.05 }, { x: 575, y: 282, scale: .85, by: 'leap' }] : [{ x: 560, y: 480, scale: 1.1 }]
+  },
+  tree: {
+    x: 685, y: 150, scale: .68, rest: 'loaf', by: 'leap', out: [{ x: 650, y: 360, scale: .74, by: 'leap' }, { ...FLOOR, by: 'leap' }],
+    way: () => [FLOOR, { x: 656, y: 362, scale: .74, by: 'leap' }, { x: 676, y: 322, scale: .68, by: 'climb', dir: 1 }, { x: 676, y: 236, scale: .68, by: 'climb', dir: 1 }]
+  },
+  // out through the cat flap, to sit on the grass
+  garden: {
+    x: 218, y: 296, scale: .38, act: 'butterfly', way: () => [{ x: 300, y: 462, scale: .9 }, { x: 262, y: 414, scale: .4, by: 'flap' }, { x: 256, y: 300, scale: .36, by: 'hidden' }],
+    out: [{ x: 256, y: 300, scale: .36 }, { x: 262, y: 414, scale: .4, by: 'flap' }, { x: 300, y: 462, scale: .9 }]
+  },
+  eating: { x: 366, y: 534, scale: 1.12, quiet: true },     // beside each bowl
+  drinking: { x: 264, y: 534, scale: 1.12, quiet: true },
+  litter: { x: 668, y: 514, scale: .92, quiet: true, act: 'dig', by: 'leap', way: () => [{ x: 520, y: 528, scale: 1.1 }], out: [{ x: 520, y: 528, scale: 1.1, by: 'leap' }] },   // in the tray
   tray: { x: 478, y: 528, scale: 1.15, quiet: true, act: 'mess' }    // beside it, for a look
 }
-export const places = items => Object.fromEntries(Object.entries(PLACES).filter(([id]) => id === 'rug' || items.includes(id === 'tray' ? 'litter' : id)))
+const NEEDS = { tray: 'litter', eating: 'bowls', drinking: 'bowls' }
+export const places = items => Object.fromEntries(Object.entries(PLACES).filter(([id]) => id === 'rug' || items.includes(NEEDS[id] ?? id)))
 
 // ---- Food and litter ----
 

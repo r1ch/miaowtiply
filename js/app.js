@@ -618,7 +618,8 @@ const acts = {
     hands = null
     save(); place(null, id === 'feed')
     if (id === 'litter') pet?.go('litter')
-    else pet?.go('rug', id === 'feed' ? ['pour', 'eat'] : 'drink')
+    else if (id === 'feed') pet?.go('rug', ['pour', 'eat'])
+    else pet?.play('drink', true)
     const level = G.trustLevel(state.cat.trust)
     if (level.id !== before) say(level.text.replace('{cat}', state.cat.name))
     else if (result.trusted) say(`${state.cat.name} trusts you a little more today.`)
