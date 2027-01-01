@@ -1,0 +1,11 @@
+{
+  "name": "cat-times-tables-aws",
+  "private": true,
+  "type": "module",
+  "config": { "bucket": "SET-YOUR-DEPLOY-BUCKET", "region": "eu-west-1", "stack": "CatTimesTables" },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "package": "aws cloudformation package --template-file template.yaml --s3-bucket $npm_package_config_bucket --s3-prefix cat-times-tables --output-template-file packaged.yaml --region $npm_package_config_region",
+    "deploy": "npm test && npm run package && aws cloudformation deploy --template-file packaged.yaml --stack-name $npm_package_config_stack --capabilities CAPABILITY_IAM --region $npm_package_config_region"
+  }
+}

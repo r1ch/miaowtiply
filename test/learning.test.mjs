@@ -1,0 +1,104 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { factsFor, question, parse, activeTables } from '../js/facts.js'
+import { record, isLearned, pickRound, pickVisit } from '../js/learning.js'
+import { newGame } from '../js/game.js'
+import { TABLES } from '../js/config.js'
+
+const D = ['2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04']
+const quick = today => ({ right: true, ms: 1500, today })
+const learn = (s, ids) => { for (const id of ids) for (const d of D.slice(0, 3)) record(s, id, quick(d)) }
+
+test('tables to 10 hold 55 multiplications and 100 divisions, none beyond 10 x 10', () => {
+  const ids = factsFor(TABLES.start)
+  assert.equal(ids.filter(i => !parse(i).division).length, 55)
+  assert.equal(ids.filter(i => parse(i).division).length, 100)
+  assert.ok(ids.every(i => parse(i).a <= 10 && parse(i).b <= 10))
+})
+
+test('with 11 and 12 on, everything to 12 x 12 is there', () => {
+  const ids = factsFor([...TABLES.start, 11, 12])
+  assert.equal(ids.length, 78 + 144)
+  assert.ok(ids.includes('12x12') && ids.includes('84/7') && ids.includes('84/12'))
+})
+
+test('questions are correct', () => {
+  for (const id of factsFor([...TABLES.start, 11, 12])) {
+    const q = question(id)
+    const [x, op, y] = q.text.split(' ')
+    assert.equal(op === '×' ? x * y : x / y, q.answer)
+    assert.ok(Number.isInteger(q.answer))
+  }
+})
+
+test('learned needs three different days, right and under 3 seconds', () => {
+  const s = newGame()
+  for (let i = 0; i < 5; i++) record(s, '7x8', quick(D[0]))
+  assert.equal(s.facts['7x8'].days.length, 1)
+  record(s, '7x8', { right: true, ms: 3000, today: D[1] })
+  record(s, '7x8', { right: false, ms: 500, today: D[1] })
+  assert.equal(s.facts['7x8'].days.length, 1)
+  record(s, '7x8', quick(D[1]))
+  assert.ok(!isLearned(s.facts['7x8']))
+  record(s, '7x8', quick(D[2]))
+  assert.ok(isLearned(s.facts['7x8']))
+})
+
+test('11s and 12s join by themselves at 80% learned, or by the switch', () => {
+  const s = newGame(), ids = factsFor(TABLES.start)
+  learn(s, ids.slice(0, 123))
+  assert.deepEqual(activeTables(s), TABLES.start)
+  learn(s, ids.slice(123, 124))
+  assert.ok(activeTables(s).includes(12))
+  s.settings.later = 'off'
+  assert.ok(!activeTables(s).includes(12))
+  assert.ok(activeTables({ ...newGame(), settings: { tables: [2], later: 'on' } }).includes(11))
+})
+
+test('a first round is 15 different questions mixing both kinds', () => {
+  for (let i = 0; i < 50; i++) {
+    const round = pickRound(newGame(), D[0])
+    assert.equal(new Set(round.map(q => q.id)).size, 15)
+    const divisions = round.filter(q => q.id.includes('/')).length
+    assert.ok(divisions >= 5 && divisions <= 10, `${divisions} divisions`)
+  }
+})
+
+test('later rounds are 10 being learned and 5 known, and bring back missed ones', () => {
+  const s = newGame(), ids = factsFor(TABLES.start)
+  learn(s, ids.slice(0, 40))
+  record(s, '7x8', { right: false, ms: 9000, today: D[3] })
+  for (let i = 0; i < 50; i++) {
+    const round = pickRound(s, D[3])
+    assert.equal(round.length, 15)
+    assert.equal(round.filter(q => isLearned(s.facts[q.id])).length, 5)
+    assert.ok(round.some(q => q.id === '7x8'))
+  }
+})
+
+test('rounds still fill when everything is learned, or one table is chosen', () => {
+  const s = newGame()
+  learn(s, factsFor([...TABLES.start, 11, 12]))
+  assert.equal(pickRound(s, D[3]).length, 15)
+  const one = newGame(); one.settings.tables = [1]
+  assert.equal(pickRound(one, D[0]).length, 15)
+  assert.ok(pickRound(one, D[0]).every(q => [1].includes(parse(q.id).a) || parse(q.id).b === 1))
+})
+
+test('the visit asks 12 different practised questions', () => {
+  const s = newGame()
+  for (let i = 0; i < 3; i++) for (const q of pickRound(s, D[0])) record(s, q.id, quick(D[0]))
+  const visit = pickVisit(s)
+  assert.equal(new Set(visit.map(q => q.id)).size, 12)
+  assert.ok(visit.every(q => s.facts[q.id]))
+})
+
+test('a steady player learns every table', () => {
+  const s = newGame()
+  let day = 0
+  for (; day < 200 && !factsFor([...TABLES.start, 11, 12]).every(id => isLearned(s.facts[id])); day++) {
+    const today = new Date(Date.UTC(2027, 0, 1 + day)).toISOString().slice(0, 10)
+    for (let r = 0; r < 4; r++) for (const q of pickRound(s, today)) record(s, q.id, { right: Math.random() < 0.9, ms: Math.random() < 0.8 ? 2000 : 5000, today })
+  }
+  assert.ok(day < 200, 'finished in ' + day + ' days')
+})

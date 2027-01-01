@@ -1,0 +1,9 @@
+{
+  "name": "cat-times-tables",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs aws/test/*.test.mjs",
+    "start": "python3 -m http.server 8123"
+  }
+}

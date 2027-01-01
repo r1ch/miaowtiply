@@ -1,0 +1,113 @@
+// The rules of the home, the visit and the cat. Each action changes the state and says if it worked.
+import { HOME_ITEMS, VISIT, CARE, EXTRAS, TRUST, TABLES, CATS, NAME_LENGTH } from './config.js'
+
+export const newGame = () => ({
+  version: 1,
+  stage: 'home', // home -> choose -> care
+  coins: 0,
+  items: [],
+  facts: {},
+  laterUnlocked: false,
+  bestRaceMs: null,
+  settings: { tables: [...TABLES.start], later: 'auto' },
+  cat: null
+})
+
+// Days are the tablet's own calendar days, as '2027-01-31'
+export const dayOf = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+export const daysBetween = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 864e5)
+export const addDays = (day, n) => new Date(Date.parse(day) + n * 864e5).toISOString().slice(0, 10)
+
+const pay = (state, price) => {
+  if (state.coins < price) return false
+  state.coins -= price
+  return true
+}
+
+export function buy(state, id) {
+  const item = (state.stage === 'care' ? EXTRAS : HOME_ITEMS).find(i => i.id === id)
+  if (!item || state.items.includes(id) || !pay(state, item.price)) return false
+  state.items.push(id)
+  return true
+}
+
+export const homeReady = state => HOME_ITEMS.every(i => state.items.includes(i.id))
+
+export function finishVisit(state, rightAnswers) {
+  const passed = state.stage === 'home' && homeReady(state) && rightAnswers >= VISIT.pass
+  if (passed) state.stage = 'choose'
+  return passed
+}
+
+export const cleanName = name => String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, NAME_LENGTH).trim()
+
+export function adopt(state, look, name, today) {
+  name = cleanName(name)
+  if (state.stage !== 'choose' || !name || !CATS.some(c => c.id === look)) return false
+  state.cat = {
+    look, name, adopted: today, trust: 0, meals: CARE.mealsInFirstBag,
+    fed: null, watered: null, cleaned: null, caredFor: null,
+    vetDue: addDays(today, CARE.vet.everyDays), groomed: null
+  }
+  state.stage = 'care'
+  return true
+}
+
+const JOBS = { feed: 'fed', water: 'watered', litter: 'cleaned' }
+
+export const jobCost = (state, job) =>
+  job === 'feed' ? (state.cat.meals > 0 ? 0 : CARE.food) : job === 'litter' ? CARE.litter : 0
+
+// Returns false, or { trusted: true } when this job completes the day's care
+export function doJob(state, job, today) {
+  const { cat } = state, field = JOBS[job]
+  if (!cat || !field || cat[field] === today) return false
+  if (!pay(state, jobCost(state, job))) return false
+  if (job === 'feed' && cat.meals > 0) cat.meals--
+  cat[field] = today
+  const complete = Object.values(JOBS).every(f => cat[f] === today)
+  if (!complete || cat.caredFor === today) return { trusted: false }
+  cat.caredFor = today
+  cat.trust++
+  return { trusted: true }
+}
+
+export function vet(state, today) {
+  const { cat } = state
+  if (!cat || daysBetween(today, cat.vetDue) > 0 || !pay(state, CARE.vet.price)) return false
+  cat.vetDue = addDays(today, CARE.vet.everyDays) // from today: late visits never pile up
+  return true
+}
+
+export function groom(state, today) {
+  const { cat } = state
+  if (!cat || isShiny(cat, today) || !pay(state, CARE.groom.price)) return false
+  cat.groomed = today
+  return true
+}
+const isShiny = (cat, today) => !!cat.groomed && daysBetween(cat.groomed, today) < CARE.groom.shinyDays
+
+export const trustLevel = trust => TRUST.findLast(t => trust >= t.at)
+
+export function catToday(state, today) {
+  const { cat } = state
+  const vetIn = daysBetween(today, cat.vetDue)
+  return {
+    done: Object.fromEntries(Object.entries(JOBS).map(([job, f]) => [job, cat[f] === today])),
+    allDone: cat.caredFor === today,
+    // Hungry only after a whole missed day. One meal puts it right, and nothing else changes.
+    hungry: daysBetween(cat.fed ?? cat.adopted, today) > 1,
+    level: trustLevel(cat.trust),
+    shiny: isShiny(cat, today),
+    vetIn,
+    vet: vetIn <= 0 ? 'due' : vetIn <= CARE.vet.remindDays ? 'soon' : null
+  }
+}
+
+// Keeps the best race time. Returns what to show.
+export function finishRace(state, ms) {
+  const before = state.bestRaceMs
+  const isBest = before === null || ms < before
+  if (isBest) state.bestRaceMs = ms
+  return { before, isBest }
+}
