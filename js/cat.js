@@ -531,6 +531,18 @@ export const MOODS = { awake: ['sit'], face: ['sit', { tl: .3 }], happy: ['sit',
 export const catPicture = (look, mood = 'awake', wear = 'none') =>
   `<svg viewBox="${mood === 'awake' && dressed(wear).head ? '-130 -276 260 290' : mood === 'asleep' ? '-124 -140 248 164' : mood === 'face' ? '-82 -240 164 142' : '-120 -240 240 254'}" aria-hidden="true">${markup(coatOf(look), wear, still(...MOODS[mood]))}</svg>`
 
+// A small cat that does nothing by itself: pose({ ... }) puts it in a pose, side-on or facing you. For the bar in a round.
+export function puppet(host, look, wear) {
+  const p = still('sit')
+  host.innerHTML = markup(coatOf(look), wear, p, true)
+  const nodes = {}, cache = {}
+  for (const e of host.querySelectorAll('[data-p]')) (nodes[e.dataset.p] ??= []).push(e)
+  return (base, more) => {
+    const o = parts(Object.assign(p, still(base, more)))
+    for (const k in o) for (const a in o[k]) if (nodes[k] && cache[k + a] !== o[k][a]) { cache[k + a] = o[k][a]; for (const e of nodes[k]) e.setAttribute(a, o[k][a]) }
+  }
+}
+
 // ---- A living cat ----
 // svg: an empty <svg> with its viewBox set. It stops by itself when the svg leaves the page.
 // Options: look, wear (a list of ids from OUTFITS), rest ('sit', 'loaf', 'curl' or 'peek'), at: { x, y, scale }, onact(name),

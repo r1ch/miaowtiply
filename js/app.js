@@ -14,6 +14,7 @@ import { createUpdater } from './update.js'
 import { createOffline } from './offline.js'
 import { createWatch, createUnsent } from './awake.js'
 import { isOpen, setOpen } from './tracker.js'
+import { chaseBar, nextChase } from './chase.js'
 import { square, VIEWS, learnedOverTime, median } from './progress.js'
 import { qrSvg } from './qr.js'
 import { passportSvg, toPicture } from './passport.js'
@@ -469,11 +470,12 @@ const PET = { peeking: '{cat} sniffs your hand.', out: '{cat} rubs against your 
 
 // ---- Questions ----
 
+let chaseKind // what the bar at the top showed last time, so the next round has something else
 function startQuiz(kind) {
   const visit = kind === 'visit'
   quiz = {
     kind, round: createRound(visit ? pickVisit(state) : pickRound(state, today()), { retry: !visit }),
-    dots: !!state.settings.young, typed: '', waiting: false, began: performance.now(), asked: 0, lastKey: 0
+    dots: !!state.settings.young, typed: '', waiting: false, began: performance.now(), asked: 0, lastKey: 0, chase: chaseKind = nextChase(chaseKind)
   }
   go(askScreen)
 }
@@ -482,9 +484,11 @@ function askScreen() {
   const { round, kind } = quiz
   const ghost = kind === 'race' && state.bestRaceMs && !quiz.dots ? '<b title="Your best"></b>' : ''
   app.innerHTML = `<div class="quiz ${quiz.dots ? 'young' : ''}"><header class="bar"><button class="gear" data-act="leave" aria-label="Stop"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    <div class="track" role="img" aria-label="Question ${round.done + 1} of ${round.total}"><i>${paw}</i>${ghost}</div><span id="count"></span></header>
+    <div class="track" role="img" aria-label="Question ${round.done + 1} of ${round.total}">${quiz.chase === 'paw' ? `<i>${paw}</i>${ghost}` : ghost}</div><span id="count"></span></header>
     <section class="ask"><div class="line"><div class="sum"></div><div class="typed" aria-live="polite"></div></div>${quiz.dots ? '<div class="dots"></div>' : ''}<div class="cheer"></div></section>
     <div class="foot pad"></div></div>`
+  // Her own cat, or the one she is saving for
+  quiz.bar = quiz.chase === 'paw' ? null : chaseBar(app.querySelector('.track'), { kind: quiz.chase, total: round.total, done: round.done, look: state.cat?.look ?? state.goal?.id, wear: state.cat ? G.worn(state, today()) : [] })
   nextQuestion()
   if (ghost) runGhost()
 }
@@ -514,14 +518,15 @@ function showTyped(right) {
 }
 function showTrack() {
   const { done, total } = quiz.round
-  app.querySelector('.track i').style.width = `${100 * done / total}%`
+  if (quiz.bar) quiz.bar(done)
+  else app.querySelector('.track i').style.width = `${100 * done / total}%`
   app.querySelector('#count').textContent = `${done} / ${total}`
 }
 function runGhost() {
-  const mine = quiz, mark = app.querySelector('.track b')
+  const mine = quiz, mark = app.querySelector('.track b'), best = state.bestRaceMs // as it was at the start, as this race may beat it
   const step = () => {
     if (quiz !== mine || !mark.isConnected) return
-    mark.style.left = `${Math.min(100, 100 * (performance.now() - mine.began) / state.bestRaceMs)}%`
+    mark.style.left = `${Math.min(100, 100 * (Math.min(mine.over ?? Infinity, performance.now()) - mine.began) / best)}%`
     requestAnimationFrame(step)
   }
   step()
@@ -543,12 +548,12 @@ function submit() {
   const part = { ...result.first && { id: result.question.id, right: result.right, ms: quiz.lastKey - quiz.asked, today: today(), dots: quiz.dots }, coins: result.coins }
   if (part.id) record(state, part.id, part)
   G.earn(state, part.coins)
-  save(part)
+  if (round.finished) settle(part); else save(part)
   showTrack()
   if (result.right) {
     showTyped(true)
     app.querySelector('.cheer').innerHTML = result.coins ? `+${result.coins} ${coin}` : 'Yes!'
-    setTimeout(() => quiz === mine && nextQuestion(), 650)
+    setTimeout(() => quiz === mine && nextQuestion(), round.finished && quiz.bar ? 1900 : 650)
     return
   }
   app.querySelector('.sum').textContent = fact(result.question)
@@ -570,20 +575,20 @@ function countRows(question) {
   setTimeout(next, 250)
 }
 
-function endQuiz() {
-  catchUp()
+// Everything about a round is saved with its last answer, so nothing is lost if the game closes during the big finish
+function settle(part) {
   const { kind, round, began } = quiz
   if (kind === 'visit') {
-    const passed = G.finishVisit(state, round.firstTime)
-    save()
-    return go(passed ? visitPassed : visitAgain)
+    quiz.passed = G.finishVisit(state, round.firstTime)
+    return save(quiz.passed ? undefined : part)
   }
   state.rounds++
-  const ms = performance.now() - began
+  quiz.over = performance.now() + 650 // the cat's big finish is not on the clock
+  const ms = quiz.over - began
   if (kind === 'race') quiz.race = quiz.dots ? { ms, untimed: true } : { ms, ...G.finishRace(state, ms) } // no records with dots
-  save({ ended: true, ...quiz.race && !quiz.dots && { raceMs: ms } })
-  go(roundOver)
+  save({ ...part, ended: true, ...quiz.race && !quiz.dots && { raceMs: ms } })
 }
+const endQuiz = () => go(quiz.kind !== 'visit' ? roundOver : quiz.passed ? visitPassed : visitAgain)
 
 function roundOver() {
   const { round, race, kind } = quiz
