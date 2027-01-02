@@ -5,6 +5,7 @@ import { TOY_ART, FLUTTER } from './art.js'
 
 const { min, max, sin, abs, PI } = Math
 const n = v => Math.round(v * 10) / 10, mix = (a, b, k) => a + (b - a) * k, ease = k => k * k * (3 - 2 * k)
+const SCALE = .8 // of every drawing below. The bar's height in style.css goes with it: 46 * SCALE.
 const GROUND = 41, SIZE = .2, NOSE = 24 // the cat's size, and how far its nose is in front of its middle
 const at = (x, y, s = 1, more = '') => `translate(${n(x)} ${n(y)})scale(${Math.round(s * 1000) / 1000})${more}`
 const HEART = '<path d="M0 6C-9 0-7-7-3-6Q0-5 0-2Q0-5 3-6C7-7 9 0 0 6Z" fill="#F0567F"/>'
@@ -92,7 +93,7 @@ export function chaseBar(track, { kind, look, wear = [], total, done = 0 }) {
   const ghost = track.innerHTML, made = scene.make?.(total) ?? {}
   const fill = s => s.replace(/(<g data-k="(\w+)"[^>]*>)(?=<\/g>)/g, (all, open, k) => open + (made[k] ?? ''))
   track.classList.add('chase')
-  track.innerHTML = `<svg aria-hidden="true"><rect width="100%" height="46" rx="16" fill="${scene.floor}" opacity=".45"/><rect data-k="done" height="46" rx="16" fill="${scene.floor}"/>${fill(scene.behind)}<g data-k="cat"></g>${fill(scene.front)}</svg><span class="lane" style="left:${before + 48}px;right:${after}px">${ghost}</span>`
+  track.innerHTML = `<svg aria-hidden="true"><rect width="100%" height="100%" rx="${16 * SCALE}" fill="${scene.floor}" opacity=".45"/><g transform="scale(${SCALE})"><rect data-k="done" height="46" rx="16" fill="${scene.floor}"/>${fill(scene.behind)}<g data-k="cat"></g>${fill(scene.front)}</g></svg><span class="lane" style="left:${(before + 48) * SCALE}px;right:${after * SCALE}px">${ghost}</span>`
   const svg = track.firstChild, parts = { flap: svg.querySelector('[data-flap]') }, was = {}
   for (const e of svg.querySelectorAll('[data-k]')) parts[e.dataset.k] = e
   const put = (k, v, a = 'transform') => { if (was[k + a] !== v) parts[k]?.setAttribute(a, was[k + a] = v) }
@@ -100,7 +101,7 @@ export function chaseBar(track, { kind, look, wear = [], total, done = 0 }) {
   let f = done / total, from = f, to = f, since = Infinity, t = 0, stride = 0, lastNose = null, then = 0, frame = 0
 
   function draw() {
-    const wide = track.clientWidth || 400, lane = [before + 48, max(20, wide - before - 48 - after)]
+    const wide = (track.clientWidth || 400) / SCALE, lane = [before + 48, max(20, wide - before - 48 - after)]
     const nose = lane[0] + lane[1] * f, moving = since < MOVE, end = to < 1 || moving ? 0 : min(1, (since - MOVE) / END)
     if (lastNose !== null) stride += abs(nose - lastNose) / (88 * SIZE)
     lastNose = nose
