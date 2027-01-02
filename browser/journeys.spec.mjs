@@ -94,11 +94,45 @@ test('today\'s jobs: water, food by hand, and the litter tray', async ({ game })
   await game.tap('hands', 'litter')
   for (let left = 3; left > 0; left--) { await expect(game.$('.clump')).toHaveCount(left); await game.tap('scoop') }
   await game.tap('job', 'litter')
-  await expect(game.$('.today .cheer')).toContainText('All done!')
+  await game.said('All done!') // says so, and the card is gone at once
+  await expect(game.$('.today')).toHaveCount(0)
+  expect(await game.$('.panel').evaluate(p => p.scrollTop)).toBe(0)
   const s = await game.state()
   expect([s.cat.trust, s.cat.supplies.food[0].left, s.cat.supplies.litter[0].left]).toEqual([cat.trust + 1, 4, 5])
   await game.reload()
-  await expect(game.$('.today .cheer')).toContainText('All done!')
+  await game.home()
+  await expect(game.$('.today')).toHaveCount(0)
+})
+
+const done = { fed: '2027-01-02', watered: '2027-01-02', cleaned: '2027-01-02', caredFor: '2027-01-02' }
+test('the card of jobs is back the next day, in a game left open past midnight', async ({ game }) => {
+  await game.open(care({}, done))
+  await game.home()
+  await expect(game.$('.today, .soon-line')).toHaveCount(0)
+  await game.pass(13 * 3600_000) // at 23:00 it is still today
+  await game.home()
+  await expect(game.$('.today')).toHaveCount(0)
+  await game.pass(2 * 3600_000)
+  await expect(game.$('.job:not(.done)')).toHaveCount(3)
+})
+
+test('and in a game that wakes up the next day', async ({ game }) => {
+  await game.open(care({}, done))
+  await game.page.evaluate(() => { const hidden = on => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => on }); document.dispatchEvent(new Event('visibilitychange')) }; window.hide = hidden; hidden(true) })
+  await game.pass(20 * 3600_000)
+  await expect(game.$('.today')).toHaveCount(0)
+  await game.page.evaluate(() => window.hide(false))
+  await expect(game.$('.job:not(.done)')).toHaveCount(3)
+})
+
+test('once the jobs are done, what is coming up is one slim line, and the vet is a tap away', async ({ game }) => {
+  await game.open(care({ coins: 1000 }, { ...done, vetDue: '2027-01-02', supplies: { ...full, food: [] } }))
+  await expect(game.$('.soon-line button')).toHaveCount(2)
+  await game.tap('vet')
+  await game.said('All healthy!')
+  await expect(game.$('.soon-line button')).toHaveCount(1)
+  await game.tap('cupboard', 'food')
+  await expect(game.$('.shelf.wanted')).toBeVisible()
 })
 
 test('the food has run out: to the cupboard for a bag, and back to feeding', async ({ game }) => {

@@ -57,7 +57,7 @@ button:focus-visible { outline: 4px solid #F2C14B; outline-offset: 2px; }
 .job { position: relative; min-height: 104px; padding: 6px 4px; border-radius: 14px; background: #FFF4F7; border: 2px solid var(--go); display: grid; justify-items: center; align-content: center; gap: 2px; text-align: center; line-height: 1.15; }
 .job > svg:first-child { width: 56px; height: 44px; } .job span { font-size: 15px; color: var(--go); } .job.done { border-color: #BFE0D1; background: #E9F4EF; } .job.done, .job.done span { color: var(--good); } .job.done > svg:first-child { opacity: .55; }
 .tick { width: 26px; height: 26px; flex: none; } .job .tick { position: absolute; top: 4px; right: 4px; }
-.today .cheer { min-height: 0; justify-content: flex-start; gap: 10px; }
+.soon-line { flex: none; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 15px; color: var(--soft); } .soon-line button { flex: 1 1 auto; min-height: 44px; padding: 4px 8px; border-radius: 12px; background: #fff; border: 2px solid var(--line); color: var(--calm); font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; } .soon-line span:not(.price) { padding: 0 6px; }
 .soon { display: grid; gap: 4px; font-size: 16px; color: var(--soft); } .soon h3 { margin: 0; font-size: 15px; } .soon button { min-height: 48px; padding: 4px 12px; background: var(--paper); border-radius: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; color: var(--ink); } .soon button b { color: var(--calm); white-space: nowrap; display: flex; align-items: center; gap: 8px; } .soon p { padding: 4px 12px; }
 .shelf.wanted { outline: 3px solid var(--go); }
 .bags { display: flex; gap: 4px; }

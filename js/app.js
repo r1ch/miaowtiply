@@ -330,14 +330,31 @@ function ready(justBought) {
   wave()
 }
 
-const carePanel = now => `${jobsCard(now)}${toyAtHome() ? mend(toyAtHome()) : ''}${tracker()}${plays()}${doors()}<div class="shop">${shelves(now)}</div>`
+const carePanel = now => `${jobsCard(now)}${toyAtHome() ? mend(toyAtHome()) : ''}${tracker()}${plays()}${slimLine()}${doors()}<div class="shop">${shelves(now)}</div>`
 
-// Everything there is to do for the cat today. It shrinks to one cheerful line when it is all done.
+// What needs something soon. short and cost: for the slim line under the buttons, once today's jobs are done.
+function comingUp() {
+  const { low, vet, vetIn, rope } = G.jobsToday(state, today()), name = esc(state.cat.name), days = `${vetIn} ${vetIn === 1 ? 'day' : 'days'}`
+  const pay = (act, { price: cost }, says, short) => ({ act, says, go: `Go ${price(cost)}`, short, cost: price(cost) })
+  return [
+    ...low.map(kind => ({ act: 'cupboard', id: kind, says: `${SUPPLIES[kind].name} is running low: ${uses(kind)} left`, go: 'Get more', short: `Get more ${kind}` })),
+    ...vet === 'due' ? [pay('vet', CARE.vet, `${name} is ready for a check-up at the vet`, 'Vet check-up')]
+      : vet ? [{ says: `Vet check-up in ${days}: ${CARE.vet.price} coins`, short: `Vet in ${days}` }] : [],
+    ...rope === 'due' ? [pay('rope', CARE.rope, 'The scratching post would love some new rope', 'New rope')]
+      : rope ? [{ says: `The scratching post will want new rope soon: ${CARE.rope.price} coins`, short: 'New rope soon' }] : []
+  ]
+}
+function slimLine() {
+  const soon = G.jobsToday(state, today()).left ? [] : comingUp()
+  return soon.length ? `<div class="soon-line" role="group" aria-label="Coming up">${soon.map(s => s.act ? `<button data-act="${s.act}" data-id="${s.id ?? ''}" aria-label="${s.says}">${s.short}${s.cost ?? ''}</button>` : `<span>${s.short}</span>`).join('')}</div>` : ''
+}
+
+// Everything there is to do for the cat today. Once it is all done the card goes, until tomorrow.
 const water = '<svg viewBox="0 0 60 52" aria-hidden="true"><path d="M4 22h52l-7 24q-1 4-5 4H16q-4 0-5-4z" fill="#5E8FD0"/><ellipse cx="30" cy="22" rx="26" ry="9" fill="#3F6FB3"/><ellipse cx="30" cy="23" rx="21" ry="6" fill="#BFE3F7"/><path d="M30 1q7 8 7 12a7 7 0 0 1-14 0q0-4 7-12z" fill="#7CC4EC"/></svg>'
 const tick = '<svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#22795A"/><path d="M6.5 12.5l4 4 7-8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 const full = kind => bagPicture(kind, { of: 1, left: 1 })
 function jobsCard(now) {
-  const { jobs, left, low, vet, vetIn, rope } = G.jobsToday(state, today()), name = esc(state.cat.name)
+  const { jobs, left } = G.jobsToday(state, today()), name = esc(state.cat.name)
   const looks = {
     feed: () => [full('food'), 'Food', 'Fed', uses('food')],
     water: () => [water, 'Water', 'Fresh', 'Free'],
@@ -348,16 +365,9 @@ function jobsCard(now) {
     return done ? `<div class="job done">${image}<b>${label}</b><span>${did}</span>${tick}</div>`
       : `<button class="job" data-act="${out ? 'cupboard' : id === 'water' ? 'job' : 'hands'}" data-id="${out ?? id}">${image}<b>${label}</b><span>${out ? `Get more ${out}` : detail}</span></button>`
   }
-  const soon = [
-    ...low.map(kind => `<button data-act="cupboard" data-id="${kind}"><span>${SUPPLIES[kind].name} is running low: ${uses(kind)} left</span><b>Get more</b></button>`),
-    ...vet === 'due' ? [`<button data-act="vet"><span>${name} is ready for a check-up at the vet</span><b>Go ${price(CARE.vet.price)}</b></button>`]
-      : vet ? [`<p>Vet check-up in ${vetIn} ${vetIn === 1 ? 'day' : 'days'}: ${CARE.vet.price} coins</p>`] : [],
-    ...rope === 'due' ? [`<button data-act="rope"><span>The scratching post would love some new rope</span><b>Go ${price(CARE.rope.price)}</b></button>`]
-      : rope ? [`<p>The scratching post will want new rope soon: ${CARE.rope.price} coins</p>`] : []
-  ]
-  const mood = now.hungry ? `${name} is so happy to see you! And ready for a meal.` : now.level.text.replace('{cat}', name)
-  return `<section class="today ${left ? '' : 'finished'}" aria-label="Jobs for today">${left ? `<div><h2>Jobs for today</h2><p>${mood}</p></div><div class="jobs">${jobs.map(button).join('')}</div>` : `<p class="cheer">${tick}<b>All done! ${name} is happy and cosy.</b></p>`}
-    ${soon.length ? `<div class="soon"><h3>Coming up</h3>${soon.join('')}</div>` : ''}</section>`
+  const mood = now.hungry ? `${name} is so happy to see you! And ready for a meal.` : now.level.text.replace('{cat}', name), soon = comingUp()
+  return !left ? '' : `<section class="today" aria-label="Jobs for today"><div><h2>Jobs for today</h2><p>${mood}</p></div><div class="jobs">${jobs.map(button).join('')}</div>
+    ${soon.length ? `<div class="soon"><h3>Coming up</h3>${soon.map(s => s.act ? `<button data-act="${s.act}" data-id="${s.id ?? ''}"><span>${s.says}</span><b>${s.go}</b></button>` : `<p>${s.says}</p>`).join('')}</div>` : ''}</section>`
 }
 
 // ---- The shop, in tabs ----
@@ -828,7 +838,12 @@ const acts = {
     else if (id === 'feed') pet?.go('rug', ['pour', 'eat'])
     else pet?.play('drink', true)
     const level = G.trustLevel(state.cat)
-    if (level.id !== before) say(level.text.replace('{cat}', state.cat.name))
+    const grown = level.id !== before && level.text.replace('{cat}', state.cat.name)
+    if (!G.jobsToday(state, today()).left) {
+      app.querySelector('.panel').scrollTop = 0 // the card has gone from the top
+      say(`All done! ${grown || `${state.cat.name} is happy and cosy.`}`)
+    }
+    else if (grown) say(grown)
     else if (result.trusted) say(`${state.cat.name} trusts you a little more today.`)
     else if (id === 'feed' && hungry) say(`${state.cat.name} feels much better.`)
   },

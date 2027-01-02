@@ -137,6 +137,25 @@ test('home with a cat: the jobs, and doing them by hand', async ({ game }) => {
   await everySize(game)
 })
 
+test('home once the jobs are done: no card, no gap, and the vet in reach', async ({ game }) => {
+  const done = { fed: '2027-01-02', watered: '2027-01-02', cleaned: '2027-01-02', caredFor: '2027-01-02' }, goal = { id: 'perch', price: 800 }
+  await game.open(care({ goal }, { ...done, supplies: { food: [{ of: 5, left: 5 }], litter: [{ of: 6, left: 6 }] }, vetDue: '2027-01-30', rope: 60 }))
+  await expect(game.$('.today, .soon-line')).toHaveCount(0)
+  await everySize(game)
+  const gap = await game.$('.panel').evaluate(p => p.firstElementChild.getBoundingClientRect().top - p.getBoundingClientRect().top)
+  expect(gap).toBeLessThanOrEqual(16)
+  // Everything coming up at once
+  await game.open(care({ goal }, { ...done, supplies: { food: [], litter: [] }, vetDue: '2027-01-02', trust: 90, rope: 5 }))
+  await expect(game.$('.soon-line button')).toHaveCount(4)
+  await everySize(game)
+  for (const [screen, [width, height]] of Object.entries(SCREENS)) {
+    await game.page.setViewportSize({ width, height })
+    await game.$('.panel').evaluate(p => { p.scrollTop = 0 })
+    const { bottom } = await game.button('vet').evaluate(b => b.getBoundingClientRect().toJSON())
+    expect.soft(bottom, `the vet can be seen without scrolling on the ${screen}`).toBeLessThanOrEqual(height)
+  }
+})
+
 test('the shop, and one big thing in it', async ({ game }) => {
   await game.open(care({ toys: ['laser'], outfits: [], boxes: [], used: { laser: 8 } }))
   for (const tab of ['care', 'toys', 'outfits', 'big']) {
