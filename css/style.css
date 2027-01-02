@@ -175,3 +175,5 @@ summary { cursor: pointer; padding: 10px 0; } table { border-collapse: collapse;
 .sparkle { animation: float 4s ease-out infinite; }
 .cat { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { *, *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition: none !important; } .hold.holding::after { animation-duration: 2s !important; } .sparkle { animation: none; } }
+.catching { position: fixed; inset: 0; z-index: 6; display: grid; place-items: center; background: #FFFFFF99; } .catching[hidden] { display: none; }
+.catching p { background: var(--night); color: #fff; padding: 14px 24px; border-radius: 16px; display: flex; align-items: center; gap: 12px; } .catching svg { width: 30px; }

@@ -4,6 +4,9 @@ import { deviceStore, SCHEMA } from '../js/save.js'
 import { newGame } from '../js/game.js'
 import { createSync } from '../js/sync.js'
 import { createUpdater } from '../js/update.js'
+import { createWatch, createUnsent } from '../js/awake.js'
+import { record } from '../js/learning.js'
+import { earn, finishRace } from '../js/game.js'
 import { routes, handler } from '../aws/api/routes.mjs'
 import { memory, opened } from '../aws/test/memory.mjs'
 
@@ -25,7 +28,17 @@ function world() {
     const t = { device, storage, log, state: device.load() }
     t.again = more => createSync({ api: 'api', device, fetch, wait: 1e6, getState: () => t.state,
       onFresh: s => { t.state = s; log.push('fresh') }, onClash: () => log.push('clash'), onNewer: () => log.push('newer'), ...more })
-    t.sync = t.again()
+    t.unsent = createUnsent({ acked: () => device.sync.acked ?? 0, record, earn, finishRace })
+    t.sync = t.again({
+      onFresh: s => { t.state = s; t.unsent.none(); log.push('fresh') },
+      join: s => t.unsent.addTo(s, t.state),
+      onJoined: s => { t.state = s; device.save(s); s.saved = ++clock; device.setSync({ dirty: true }); t.unsent.added(s.saved); log.push('joined') }
+    })
+    // One right answer worth 10 coins, or the end of a round, as app.js saves them
+    const part = p => { device.save(t.state); t.state.saved = ++clock; device.setSync({ dirty: true }); t.unsent.round(p, t.state.saved) }
+    t.answer = id => { const p = { id, right: true, ms: 900, today: '2027-01-02', coins: 10 }; record(t.state, id, p); earn(t.state, 10); part(p) }
+    t.endRound = () => { t.state.rounds++; part({ ended: true }) }
+    t.buy = n => { t.state.coins -= n; device.save(t.state); t.state.saved = ++clock; device.setSync({ dirty: true }); t.unsent.other(t.state.saved) }
     t.earn = n => { t.state.coins += n; device.save(t.state); t.state.saved = ++clock; device.setSync({ dirty: true }) }
     t.join = async id => { const g = await t.sync.look(id); device.take(id, g.state, g.revision); t.state = device.load() }
     return t
@@ -252,4 +265,99 @@ test('if a reload brings the old version back it does not loop', async () => {
   assert.equal(t.reloads, 1)
   t.time = 11 * 60000; await t.u.check()
   assert.equal(t.reloads, 2)
+})
+
+// Two devices with the same game, both up to date
+async function pair() {
+  const w = world(), a = w.tablet(), b = w.tablet()
+  a.answer('7x8'); a.endRound(); await a.sync.now()
+  await b.join(a.device.id)
+  return { ...w, a, b, online: async () => JSON.parse((await w.store.read(a.device.id)).state) }
+}
+
+test('waking with nothing unsent takes the newer game without asking', async () => {
+  const { a, b } = await pair()
+  b.answer('6x6'); b.endRound(); b.buy(5); await b.sync.now()
+  await a.sync.pull()
+  assert.deepEqual([a.state.coins, a.state.rounds, a.log, a.device.sync.dirty], [15, 2, ['fresh'], false])
+})
+
+test('a round played on each device is kept from both', async () => {
+  const { a, b, online } = await pair()
+  b.answer('6x6'); b.answer('7x8'); b.endRound(); b.buy(5); await b.sync.now()
+  a.answer('3x4'); a.answer('7x8'); await a.sync.pull() // woken half way through a round
+  assert.deepEqual([a.log, a.state.coins], [['joined'], 45])
+  a.answer('9x9'); a.endRound(); await a.sync.now()
+  const s = await online()
+  assert.deepEqual([s.coins, s.earned, s.rounds, s.facts['7x8'].seen, s.facts['3x4'].seen, s.facts['6x6'].seen, s.facts['9x9'].seen], [55, 60, 3, 3, 1, 1, 1])
+  await b.sync.pull()
+  assert.deepEqual([b.state.coins, b.log], [55, ['fresh']])
+})
+
+test('rounds are added once only, however often both devices take turns', async () => {
+  const { a, b, online } = await pair()
+  for (let i = 0; i < 5; i++) {
+    b.answer('6x6'); b.endRound(); await b.sync.now()
+    a.answer('3x4'); a.endRound(); await a.sync.now()
+  }
+  await b.sync.now(); await b.sync.pull()
+  const s = await online()
+  assert.deepEqual([s.coins, s.rounds, s.facts['6x6'].seen, s.facts['3x4'].seen], [110, 11, 5, 5])
+  assert.ok(![...a.log, ...b.log].includes('clash'))
+})
+
+test('a round played offline is added when the connection is back', async () => {
+  const { a, b, net, online } = await pair()
+  b.answer('6x6'); await b.sync.now()
+  net.up = false
+  const off = a.again({ online: () => false, join: s => a.unsent.addTo(s, a.state) })
+  a.answer('3x4'); a.endRound(); await off.now()
+  assert.deepEqual(a.device.sync.sent, []) // never left, so it is certain it is not there
+  net.up = true; await a.sync.pull()
+  const s = await online()
+  assert.deepEqual([s.coins, s.rounds, a.log], [30, 2, ['joined']])
+})
+
+test('the player is asked when it cannot be added safely', async () => {
+  const cases = {
+    'something was bought here': ({ a }) => { a.answer('3x4'); a.buy(5) },
+    'a save may have got there, as its reply was lost': async ({ a, b, net }) => { net.loseReply = true; a.answer('3x4'); await a.sync.now(); a.answer('3x4'); await b.sync.pull() },
+    'the other game was started again': ({ a, b }) => { b.state = newGame(); b.device.setSync({ replace: true }); a.answer('3x4') },
+    'the page was opened afresh since': ({ a }) => { a.answer('3x4'); a.unsent.none(); a.unsent.other(a.state.saved) }
+  }
+  for (const [name, set] of Object.entries(cases)) {
+    const p = await pair()
+    await set(p)
+    p.b.earn(1); await p.b.sync.now()
+    const before = p.a.state.coins, there = (await p.online()).coins
+    await p.a.sync.pull()
+    assert.deepEqual([p.a.log, p.a.state.coins, (await p.online()).coins], [['clash'], before, there], name)
+  }
+})
+
+test('a look that does not get through is tried again, even with nothing to send', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { a, b, net } = await pair()
+  b.answer('6x6'); await b.sync.now()
+  net.up = false; await a.sync.pull()
+  assert.equal(a.state.coins, 10)
+  net.up = true; t.mock.timers.tick(30_000)
+  for (let i = 0; i < 30; i++) await new Promise(setImmediate)
+  assert.equal(a.state.coins, 20)
+})
+
+test('sleep is noticed once, by the first sign of life, and not while hidden', () => {
+  let time = 0, hidden = false, woke = 0
+  const w = createWatch({ onWake: () => woke++, hidden: () => hidden, now: () => time })
+  for (let i = 0; i < 20; i++) { time += 5000; w.tick() }
+  assert.equal(woke, 0)
+  time += 3_600_000
+  assert.deepEqual([w.stir(), w.stir(), w.tick(), woke], [true, false, false, 1]) // asleep without ever being hidden
+  hidden = true
+  for (let i = 0; i < 8; i++) { time += 5000; w.tick() }
+  assert.equal(woke, 1)
+  hidden = false
+  assert.deepEqual([w.stir(), woke], [true, 2])
+  time += 20_000
+  assert.equal(w.stir(), false) // a quick look away
 })

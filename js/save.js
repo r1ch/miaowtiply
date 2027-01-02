@@ -152,7 +152,7 @@ export function deviceStore(storage = globalThis.localStorage, { makeId = newId,
       const text = JSON.stringify(state)
       storage.setItem(gameKey(playerId), text)
       spare(() => storage.setItem(lastKey(playerId), text))
-      storage.setItem(syncKey(playerId), JSON.stringify({ revision, dirty: false, sent: [] }))
+      storage.setItem(syncKey(playerId), JSON.stringify({ revision, dirty: false, sent: [], acked: state.saved ?? 0 }))
       storage.setItem(PLAYER, playerId)
       id = playerId
       seen = text
@@ -160,6 +160,7 @@ export function deviceStore(storage = globalThis.localStorage, { makeId = newId,
 
     // revision: the server's copy this game follows. dirty: changes not sent yet. sent: saves whose reply has not come.
     // replace: the player chose this game over the one online, even if that has more in it.
+    // acked: when the newest save that the server is known to have was made.
     get sync() { return { revision: 0, dirty: true, sent: [], ...JSON.parse(storage.getItem(syncKey(id)) ?? '{}') } },
     setSync(change) { storage.setItem(syncKey(id), JSON.stringify({ ...device.sync, ...change })) }
   }

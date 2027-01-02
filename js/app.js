@@ -11,6 +11,7 @@ import { OUTFITS, TOYS } from './coats.js'
 import { deviceStore, findId, isBlank } from './save.js'
 import { createSync } from './sync.js'
 import { createUpdater } from './update.js'
+import { createWatch, createUnsent } from './awake.js'
 import { isOpen, setOpen } from './tracker.js'
 import { square, VIEWS, learnedOverTime, median } from './progress.js'
 import { qrSvg } from './qr.js'
@@ -28,11 +29,14 @@ let offLap = false       // called down from a lap to play
 let hands = null         // 'feed' or 'litter' while doing that job by hand, in place of the panel
 
 const today = () => G.dayOf(new Date())
-function save() {
+const unsent = createUnsent({ acked: () => device.sync.acked ?? 0, record, earn: G.earn, finishRace: G.finishRace })
+// part: what was just done in a round, if that is all that changed
+function save(part) {
   if (broken) return
   try {
     if (!device.save(state)) { catchUp(); return say('Your game was open in another window too. This one has caught up.') }
   } catch { return say('This device could not save. Ask a grown-up to check its storage.') }
+  part ? unsent.round(part, state.saved) : unsent.other(state.saved)
   sync.soon()
 }
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
@@ -55,6 +59,7 @@ function say(text, fromVisitor) {
 function openGame() {
   broken = null
   try { state = device.load() } catch (e) { broken = e.kind ?? 'unreadable'; console.error(e) }
+  device.sync.dirty ? unsent.other(state.saved ?? 0) : unsent.none()
 }
 
 // The same game can be open twice on one device. Whatever the other window saved is taken up before doing anything here.
@@ -77,7 +82,13 @@ function stuck() {
 
 const sync = createSync({
   api: ONLINE.api, device, getState: () => { catchUp(); return state }, problem: () => broken,
-  onFresh: newer => { state = newer; broken = null; if (!quiz) acts.home() },
+  onFresh: newer => { state = newer; broken = null; unsent.none(); if (!quiz) acts.home() },
+  join: newer => unsent.addTo(newer, state),
+  onJoined: both => {
+    state = both
+    if (device.save(state)) unsent.added(state.saved)
+    if (!quiz && show === place) place()
+  },
   onClash: () => { if (show === place) go(compare) },
   onNewer: () => updater.check()
 })
@@ -89,6 +100,28 @@ const updater = createUpdater({
 })
 const awake = () => !document.hidden && navigator.onLine
 setInterval(() => { if (awake()) updater.check() }, 60000)
+
+// ---- Waking up. Whichever device is being used carries on from the newest game. ----
+
+const catching = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'catching', hidden: true, innerHTML: `<p role="status">${paw} Catching up...</p>` }))
+let checked = Date.now()
+// A round is never interrupted: the newest game is fetched behind it. Anything else waits a moment for it, but never for long.
+async function wake() {
+  checked = Date.now()
+  if (!sync.on || !navigator.onLine) return // the 'online' event checks as soon as there is a connection
+  const looking = sync.pull()
+  if (quiz) return
+  catching.hidden = false
+  await Promise.race([looking, new Promise(done => setTimeout(done, 2000))])
+  catching.hidden = true
+}
+const watch = createWatch({ onWake: wake })
+setInterval(() => {
+  // Left open in view, now and then
+  if (!watch.tick() && awake() && !quiz && show === place && Date.now() - checked > 300_000) { checked = Date.now(); sync.pull() }
+}, 5000)
+for (const type of ['pointerdown', 'keydown', 'focus', 'pageshow']) addEventListener(type, watch.stir, true)
+addEventListener('pagehide', () => sync.now())
 
 let other = null // { id, state, revision } of a different game someone asked to open here
 async function openPlayer(id) {
@@ -115,7 +148,7 @@ function compare() {
   const theirs = other ?? sync.clash
   if (!theirs) return go(place)
   const card = (title, s, act, label) => `<div class="game"><h2>${title}</h2>${s.cat ? catPicture(s.cat.look, 'awake', s.wearing) : ''}
-    <p>${s.cat ? esc(s.cat.name) : 'No cat yet'}<br>${num(s.coins)} coins<br>${Object.values(s.facts).filter(isLearned).length} questions learned${s.saved ? `<br>Played ${new Date(s.saved).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}</p>
+    <p>${s.cat ? esc(s.cat.name) : 'No cat yet'}<br>${num(s.coins)} coins${s.earned ? `, ${num(s.earned)} earned in all` : ''}<br>${Object.values(s.facts).filter(isLearned).length} questions learned${s.saved ? `<br>Played ${new Date(s.saved).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}</p>
     <button class="btn" data-act="${act}">${label}</button></div>`
   app.innerHTML = `<div class="moment"><h1>Which game do you want to keep here?</h1>
     <p>${other ? 'This device already has a different game.' : 'This game was also played on another device. Only one can carry on.'}</p>
@@ -130,7 +163,7 @@ function readLink() {
   openPlayer(id)
 }
 addEventListener('hashchange', readLink)
-addEventListener('online', () => { updater.check(); if (!quiz) sync.pull() })
+addEventListener('online', () => { updater.check(); sync.pull() })
 
 // ---- Home, before and after the cat ----
 
@@ -455,9 +488,10 @@ function submit() {
   quiz.waiting = true
   const result = round.answer(Number(quiz.typed))
   // Timed to the last number typed, so finding OK does not count against anyone
-  if (result.first) record(state, result.question.id, { right: result.right, ms: quiz.lastKey - quiz.asked, today: today(), dots: quiz.dots })
-  G.earn(state, result.coins)
-  save()
+  const part = { ...result.first && { id: result.question.id, right: result.right, ms: quiz.lastKey - quiz.asked, today: today(), dots: quiz.dots }, coins: result.coins }
+  if (part.id) record(state, part.id, part)
+  G.earn(state, part.coins)
+  save(part)
   showTrack()
   if (result.right) {
     showTyped(true)
@@ -495,7 +529,7 @@ function endQuiz() {
   state.rounds++
   const ms = performance.now() - began
   if (kind === 'race') quiz.race = quiz.dots ? { ms, untimed: true } : { ms, ...G.finishRace(state, ms) } // no records with dots
-  save()
+  save({ ended: true, ...quiz.race && !quiz.dots && { raceMs: ms } })
   go(roundOver)
 }
 
@@ -869,7 +903,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) return sync.now()
   if (show === place) place()
   if (navigator.onLine) updater.check()
-  if (!quiz) sync.pull()
+  if (!watch.stir()) sync.pull()
 })
 
 openGame()

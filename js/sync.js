@@ -2,21 +2,26 @@
 // Does nothing at all while there is no API address in config.js.
 import { upgrade, isBlank, isOlder, SaveProblem } from './save.js'
 
-export function createSync({ api, device, getState, onFresh, onClash, onNewer, problem = () => null, fetch = globalThis.fetch.bind(globalThis), wait = 8000 }) {
+export function createSync({ api, device, getState, onFresh, onClash, onNewer, onJoined = () => {}, join = () => null, online = () => globalThis.navigator?.onLine !== false, problem = () => null, fetch = globalThis.fetch.bind(globalThis), wait = 8000 }) {
   let timer = null, busy = null, clash = null, misses = 0
+  let unsure = false // the last look did not get through, so there may be something newer
 
   // A save that did not get through goes again by itself: in half a minute, then less and less often, up to an hour
   const again = () => {
     clearTimeout(timer)
-    timer = setTimeout(() => { timer = null; queue(push) }, Math.min(30_000 * 2 ** misses++, 3_600_000))
+    timer = setTimeout(() => { timer = null; queue(unsure ? pull : push) }, Math.min(30_000 * 2 ** misses++, 3_600_000))
     timer.unref?.() // in Node, never keeps the tests waiting
   }
 
   // The ID travels in a header, never in an address, so it stays out of web logs
-  const call = (method, id, body) => fetch(api + '/game', {
-    method, headers: { 'x-player': id, ...(body && { 'content-type': 'application/json' }) },
-    body: body && JSON.stringify(body), cache: 'no-store', signal: AbortSignal.timeout(10000)
-  })
+  // A save carries on even if the page is put to sleep while sending it, unless it is over the browser's limit for that
+  const call = (method, id, data) => {
+    const body = data && JSON.stringify(data)
+    return fetch(api + '/game', {
+      method, headers: { 'x-player': id, ...(body && { 'content-type': 'application/json' }) },
+      body, keepalive: !!body && body.length < 60_000, cache: 'no-store', signal: AbortSignal.timeout(10000)
+    })
+  }
 
   // { found: 'yes', revision, state } or { found: 'no' | 'offline' | 'newer' }
   async function look(id) {
@@ -45,6 +50,13 @@ export function createSync({ api, device, getState, onFresh, onClash, onNewer, p
       device.take(device.id, theirs.state, theirs.revision)
       return onFresh(theirs.state)
     }
+    // Only rounds are unsent, and none of them can be there already: add them to the newer game, so both are kept
+    const joined = !mine.sent.length && !mine.replace && join(theirs.state)
+    if (joined) {
+      device.take(device.id, theirs.state, theirs.revision)
+      onJoined(joined)
+      return push()
+    }
     clash = theirs
     onClash(theirs)
   }
@@ -52,22 +64,25 @@ export function createSync({ api, device, getState, onFresh, onClash, onNewer, p
   async function push() {
     if (clash || problem() || !device.sync.dirty) return // a game that will not open is never sent
     if (!device.sync.revision && isBlank(getState())) return // nothing worth sending yet
-    const id = device.id, state = structuredClone(getState()), { replace } = device.sync
-    device.setSync({ sent: [...device.sync.sent, state.saved].slice(-20) })
+    if (!online()) return again()
+    const id = device.id, state = structuredClone(getState()), { replace, sent } = device.sync
+    const refused = () => device.setSync({ sent }) // this one certainly did not get there
+    device.setSync({ sent: [...sent, state.saved].slice(-20) })
     try {
       const r = await call('PUT', id, { revision: device.sync.revision, state, ...replace && { replace } })
       if (id !== device.id) return
       if (r.ok) {
         const { revision } = await r.json()
         misses = 0
-        if (revision > 0) device.setSync({ revision, dirty: getState().saved !== state.saved, sent: [], replace: false })
+        if (revision > 0) device.setSync({ revision, dirty: getState().saved !== state.saved, sent: [], replace: false, acked: state.saved ?? 0 })
       }
       else if (r.status === 409) {
+        refused()
         const theirs = await look(id)
         if (theirs.found === 'yes' && id === device.id) await meet(theirs)
         else if (theirs.found === 'offline') again()
       }
-      else again() // too busy, or no more new games today
+      else { if (r.status < 500) refused(); again() } // too busy, or no more new games today
     } catch { again() } // offline: it stays dirty and goes later
   }
 
@@ -79,6 +94,8 @@ export function createSync({ api, device, getState, onFresh, onClash, onNewer, p
     if (clash || problem() === 'newer') return
     const id = device.id, theirs = await look(id)
     if (id !== device.id) return
+    unsure = theirs.found === 'offline'
+    if (!unsure) misses = 0
     if (theirs.found === 'yes' && problem()) { // the copy here is broken, the one online is not
       device.take(id, theirs.state, theirs.revision)
       return onFresh(theirs.state)
@@ -91,7 +108,7 @@ export function createSync({ api, device, getState, onFresh, onClash, onNewer, p
     if (theirs.found === 'yes' && theirs.revision < device.sync.revision) device.setSync({ revision: theirs.revision, dirty: true })
     if (theirs.found === 'no') device.setSync({ revision: 0, dirty: true })
     if (theirs.found === 'yes' || theirs.found === 'no') return push()
-    if (theirs.found === 'offline' && device.sync.dirty) again()
+    if (unsure) again()
   }
 
   // One conversation with the server at a time
