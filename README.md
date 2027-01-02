@@ -30,7 +30,7 @@ A question counts as **learned** when it is right first time in under 3 seconds 
 | `js/errors.js`, `js/scrub.js` | Reporting errors, with nothing personal in them |
 | `js/progress.js` | The grown-ups' progress maps |
 | `js/art.js`, `js/app.js` | Artwork and screens |
-| `js/qr.js` | QR codes |
+| `js/qr.js`, `js/passport.js` | QR codes, and the cat passport |
 | `aws/` | The server for online saving |
 
 ## Run it
@@ -54,7 +54,7 @@ To go further back, add a commit: `npm run back -- COMMIT --publish`. The old co
 
 ## Saving and upgrades
 
-Each player gets a random ID on first run, and their game is kept under it in the browser. Settings shows the last five characters. Clearing the browser's data erases the game.
+Each player gets a random ID on first run, and their game is kept under it in the browser. Settings shows the last five characters. Clearing the browser's data erases the game from that device. If it was saved online, the cat passport brings it back: a page to print or keep as a picture, in the settings under "Play on another device". It is drawn on the device and holds the whole player ID, so it is as private as the ID.
 
 Saves carry a schema number, and `js/save.js` upgrades older ones a step at a time, keeping a copy of what was there before. **Never ship a change to the saved game without a migration and a fixture**: see `CLAUDE.md`.
 

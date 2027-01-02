@@ -149,7 +149,7 @@ input { font: inherit; font-size: 26px; text-align: center; width: min(90%, 340p
 .chart { width: 100%; max-width: 600px; } .chart text { font-size: 15px; fill: var(--soft); } .chart .total { font-size: 20px; fill: var(--ink); }
 summary { cursor: pointer; padding: 10px 0; } table { border-collapse: collapse; width: 100%; font-size: 16px; } th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--line); } th:first-child, td:first-child { text-align: left; }
 .qr { width: 190px; border-radius: 12px; } .ids { display: grid; gap: 12px; align-content: center; } code { user-select: text; -webkit-user-select: text; font-size: 15px; word-break: break-all; }
-.games { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: min(100%, 640px); } .game { background: #fff; border-radius: 20px; padding: 16px; display: grid; gap: 10px; justify-items: center; align-content: end; } .game svg { height: 120px; }
+.games { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: min(100%, 640px); } .game { background: #fff; border-radius: 20px; padding: 16px; display: grid; gap: 10px; justify-items: center; align-content: space-between; } .game svg { height: 120px; }
 
 @media (orientation: landscape) {
   .fun .room { max-height: none; } .place { grid-template: auto 1fr / minmax(0, 1.25fr) minmax(330px, 1fr); } .top { grid-column: 1 / -1; }
@@ -180,3 +180,6 @@ summary { cursor: pointer; padding: 10px 0; } table { border-collapse: collapse;
 .catching { position: fixed; inset: 0; z-index: 6; display: grid; place-items: center; background: #FFFFFF99; } .catching[hidden] { display: none; }
 .catching p { background: var(--night); color: #fff; padding: 14px 24px; border-radius: 16px; display: flex; align-items: center; gap: 12px; } .catching svg { width: 30px; }
 .offline { position: fixed; left: 14px; top: 72px; margin: 0; z-index: 4; background: #2F2A4FCC; color: #fff; font-size: 13px; padding: 3px 12px; border-radius: 12px; white-space: nowrap; pointer-events: none; } .offline[hidden] { display: none; }
+.passport img { width: min(100%, 460px); border: 2px solid var(--line); border-radius: 10px; background: #fff; user-select: auto; -webkit-user-select: auto; -webkit-touch-callout: default; }
+@page { size: A4; margin: 0; }
+@media print { html, body, #app, .moment.passport { display: block; height: auto; margin: 0; padding: 0; overflow: visible; background: #fff; } body > :not(#app), .passport > :not(img) { display: none !important; } .passport img { display: block; width: 210mm; height: 296mm; max-width: none; border: 0; border-radius: 0; } }

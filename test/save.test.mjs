@@ -152,6 +152,9 @@ test('player IDs are random, valid, and found inside links', () => {
   assert.equal(ids.size, 500)
   for (const id of ids) assert.equal(findId(`https://example.test/#player=${id}`), id)
   assert.equal(findId('hello'), null)
+  const id = [...ids][0], bare = id.replaceAll('-', ''), fours = bare.match(/.{4}/g) // as typed from a passport
+  for (const typed of [bare, bare.toUpperCase(), fours.join(' '), ` ${fours.slice(0, 4).join('  ')}\n${fours.slice(4).join(' ')} `]) assert.equal(findId(typed), id)
+  for (const wrong of [bare.slice(1), bare + '0', bare.slice(0, 12) + '1' + bare.slice(13)]) assert.equal(findId(wrong), null)
 })
 
 test('the largest possible save stays well under the server limit', () => {

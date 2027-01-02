@@ -1,28 +1,29 @@
 // Made by tools/stamp.mjs from worker/on.js. Opens the game without a connection.
 // It keeps one complete, checked set of files for each version, and never touches saved games.
-const VERSION = 'a69fb93d'
+const VERSION = '3af43f4c'
 const FILES = {
- "js/app.js?v=a69fb93d": "5e5a867c0189487ca60ddb05d6a09410",
- "js/art.js?v=a69fb93d": "33cb36fba2a4bbf1a18ea1e706e4cb7c",
- "js/awake.js?v=a69fb93d": "f79f3afab561e143e2e5b845a73225ad",
- "js/cat.js?v=a69fb93d": "e351128aa5c24b13d2fe48a9e7d06b07",
- "js/coats.js?v=a69fb93d": "31fbe4abecd15a2b97b75aadc59ee3d6",
- "js/config.js?v=a69fb93d": "ad6db237786ef06d0a26826a5bfb6209",
- "js/dots.js?v=a69fb93d": "ba8a634cac6f04cab4f114a58c77e2a8",
- "js/errors.js?v=a69fb93d": "aea7631c4ca8f128d4e57e48c899d9ff",
- "js/facts.js?v=a69fb93d": "5f2bf9bd0ff312a73a8920e4a9694112",
- "js/game.js?v=a69fb93d": "5f07523e3795b63d299dfbc3ca3155e4",
- "js/learning.js?v=a69fb93d": "7c5d89d4039036921fcaebd33fb037f7",
- "js/offline.js?v=a69fb93d": "c9fb70f0c88a255921841040e4bdf5a5",
- "js/progress.js?v=a69fb93d": "e091c9e240f6f6469c0f6eb942479622",
- "js/qr.js?v=a69fb93d": "80777584a2e483cd20888b0d2cb67dd7",
- "js/round.js?v=a69fb93d": "a4ff805926e5ab2be83c2b812c304384",
- "js/save.js?v=a69fb93d": "bc7c9956ccf74e3dba9162363c575f7b",
- "js/scrub.js?v=a69fb93d": "88477c22c49915c79c3f75084e4e6acb",
- "js/sync.js?v=a69fb93d": "b7773fbce5254a181f9498a456cb1346",
- "js/tracker.js?v=a69fb93d": "8ffd94bd6499c8f2040cc57ff899995e",
- "js/update.js?v=a69fb93d": "91d524e75c3e8d4ea6afa4e310a73d0c",
- "css/style.css?v=a69fb93d": "c5e070346b11d45145d0fb4aee20172d",
+ "js/app.js?v=3af43f4c": "52b28401697941ae9c5d3e81026b3205",
+ "js/art.js?v=3af43f4c": "33cb36fba2a4bbf1a18ea1e706e4cb7c",
+ "js/awake.js?v=3af43f4c": "f79f3afab561e143e2e5b845a73225ad",
+ "js/cat.js?v=3af43f4c": "e351128aa5c24b13d2fe48a9e7d06b07",
+ "js/coats.js?v=3af43f4c": "31fbe4abecd15a2b97b75aadc59ee3d6",
+ "js/config.js?v=3af43f4c": "ad6db237786ef06d0a26826a5bfb6209",
+ "js/dots.js?v=3af43f4c": "ba8a634cac6f04cab4f114a58c77e2a8",
+ "js/errors.js?v=3af43f4c": "aea7631c4ca8f128d4e57e48c899d9ff",
+ "js/facts.js?v=3af43f4c": "5f2bf9bd0ff312a73a8920e4a9694112",
+ "js/game.js?v=3af43f4c": "5f07523e3795b63d299dfbc3ca3155e4",
+ "js/learning.js?v=3af43f4c": "7c5d89d4039036921fcaebd33fb037f7",
+ "js/offline.js?v=3af43f4c": "c9fb70f0c88a255921841040e4bdf5a5",
+ "js/passport.js?v=3af43f4c": "9d58930f62e6e0c259a41a72637cd708",
+ "js/progress.js?v=3af43f4c": "e091c9e240f6f6469c0f6eb942479622",
+ "js/qr.js?v=3af43f4c": "80777584a2e483cd20888b0d2cb67dd7",
+ "js/round.js?v=3af43f4c": "a4ff805926e5ab2be83c2b812c304384",
+ "js/save.js?v=3af43f4c": "2ef44c5108fdae20f5e97d92c23d06c4",
+ "js/scrub.js?v=3af43f4c": "88477c22c49915c79c3f75084e4e6acb",
+ "js/sync.js?v=3af43f4c": "b7773fbce5254a181f9498a456cb1346",
+ "js/tracker.js?v=3af43f4c": "8ffd94bd6499c8f2040cc57ff899995e",
+ "js/update.js?v=3af43f4c": "91d524e75c3e8d4ea6afa4e310a73d0c",
+ "css/style.css?v=3af43f4c": "996589a0f5a8eb6572e8a99f17758586",
  "icon.svg?v=2": "273e8301ff945b4f5bebb7360a7ca0db",
  "icons/touch-180.png?v=2": "54c05d9614c4af1bb8b94ee6169a8abe",
  "manifest.webmanifest?v=2": "6f2a78f9aeca1d63521efb642970e781",
@@ -32,7 +33,7 @@ const FILES = {
  "icons/maskable-512.png?v=2": "43ef55cc3deb1f2fefa85956abce7ea5"
 } // address: fingerprint
 // The page itself, just as it was made: what the site sends can have things added on the way
-const PAGE = "<!DOCTYPE html>\n<html lang=\"en-GB\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<title>Miaowtiply</title>\n<meta name=\"description\" content=\"Practise times tables, get your home ready and look after a cat.\">\n<!-- The preview when the link is shared. Full addresses only. When the picture changes, raise its v. -->\n<meta property=\"og:type\" content=\"website\">\n<meta property=\"og:site_name\" content=\"Miaowtiply\">\n<meta property=\"og:title\" content=\"Miaowtiply\">\n<meta property=\"og:description\" content=\"Practise your times tables, earn coins and adopt a cat!\">\n<meta property=\"og:url\" content=\"https://bradi.sh/miaowtiply/\">\n<meta property=\"og:image\" content=\"https://bradi.sh/miaowtiply/icons/share.jpg?v=1\">\n<meta property=\"og:image:type\" content=\"image/jpeg\">\n<meta property=\"og:image:width\" content=\"1200\">\n<meta property=\"og:image:height\" content=\"630\">\n<meta property=\"og:image:alt\" content=\"A smiling woman holding a ginger kitten, next to a waving midnight blue cat\">\n<meta name=\"twitter:card\" content=\"summary_large_image\">\n<meta name=\"theme-color\" content=\"#2F2A4F\">\n<link rel=\"icon\" href=\"icon.svg?v=2\" type=\"image/svg+xml\">\n<link rel=\"apple-touch-icon\" href=\"icons/touch-180.png?v=2\">\n<link rel=\"manifest\" href=\"manifest.webmanifest?v=2\">\n<script>\n// If a copy kept for playing offline will not start, do without it. Saved games are not touched.\nif (navigator.serviceWorker && navigator.serviceWorker.controller) setTimeout(async function () {\n  if (window.miaowtiplyStarted || !navigator.onLine || sessionStorage.getItem('miaowtiply-rescued')) return\n  try {\n    if (!(await fetch(location.pathname, { cache: 'reload' })).ok) return\n    sessionStorage.setItem('miaowtiply-rescued', '1')\n    const reg = await navigator.serviceWorker.getRegistration('./')\n    if (reg) await reg.unregister()\n    for (const name of await caches.keys()) if (name.startsWith('miaowtiply-')) await caches.delete(name)\n    location.reload()\n  } catch (e) {}\n}, 15000)\n</script>\n<!-- stamp -->\n<link rel=\"stylesheet\" href=\"css/style.css?v=a69fb93d\">\n<script type=\"importmap\">{\"imports\":{\"./js/app.js\":\"./js/app.js?v=a69fb93d\",\"./js/art.js\":\"./js/art.js?v=a69fb93d\",\"./js/awake.js\":\"./js/awake.js?v=a69fb93d\",\"./js/cat.js\":\"./js/cat.js?v=a69fb93d\",\"./js/coats.js\":\"./js/coats.js?v=a69fb93d\",\"./js/config.js\":\"./js/config.js?v=a69fb93d\",\"./js/dots.js\":\"./js/dots.js?v=a69fb93d\",\"./js/errors.js\":\"./js/errors.js?v=a69fb93d\",\"./js/facts.js\":\"./js/facts.js?v=a69fb93d\",\"./js/game.js\":\"./js/game.js?v=a69fb93d\",\"./js/learning.js\":\"./js/learning.js?v=a69fb93d\",\"./js/offline.js\":\"./js/offline.js?v=a69fb93d\",\"./js/progress.js\":\"./js/progress.js?v=a69fb93d\",\"./js/qr.js\":\"./js/qr.js?v=a69fb93d\",\"./js/round.js\":\"./js/round.js?v=a69fb93d\",\"./js/save.js\":\"./js/save.js?v=a69fb93d\",\"./js/scrub.js\":\"./js/scrub.js?v=a69fb93d\",\"./js/sync.js\":\"./js/sync.js?v=a69fb93d\",\"./js/tracker.js\":\"./js/tracker.js?v=a69fb93d\",\"./js/update.js\":\"./js/update.js?v=a69fb93d\"}}</script>\n<script type=\"module\" src=\"js/errors.js?v=a69fb93d\"></script>\n<script type=\"module\" src=\"js/app.js?v=a69fb93d\"></script>\n<!-- /stamp -->\n</head>\n<body>\n<main id=\"app\"></main>\n<div id=\"say\" role=\"status\" aria-live=\"polite\"></div>\n<noscript>This game needs JavaScript.</noscript>\n</body>\n</html>\n"
+const PAGE = "<!DOCTYPE html>\n<html lang=\"en-GB\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<title>Miaowtiply</title>\n<meta name=\"description\" content=\"Practise times tables, get your home ready and look after a cat.\">\n<!-- The preview when the link is shared. Full addresses only. When the picture changes, raise its v. -->\n<meta property=\"og:type\" content=\"website\">\n<meta property=\"og:site_name\" content=\"Miaowtiply\">\n<meta property=\"og:title\" content=\"Miaowtiply\">\n<meta property=\"og:description\" content=\"Practise your times tables, earn coins and adopt a cat!\">\n<meta property=\"og:url\" content=\"https://bradi.sh/miaowtiply/\">\n<meta property=\"og:image\" content=\"https://bradi.sh/miaowtiply/icons/share.jpg?v=1\">\n<meta property=\"og:image:type\" content=\"image/jpeg\">\n<meta property=\"og:image:width\" content=\"1200\">\n<meta property=\"og:image:height\" content=\"630\">\n<meta property=\"og:image:alt\" content=\"A smiling woman holding a ginger kitten, next to a waving midnight blue cat\">\n<meta name=\"twitter:card\" content=\"summary_large_image\">\n<meta name=\"theme-color\" content=\"#2F2A4F\">\n<link rel=\"icon\" href=\"icon.svg?v=2\" type=\"image/svg+xml\">\n<link rel=\"apple-touch-icon\" href=\"icons/touch-180.png?v=2\">\n<link rel=\"manifest\" href=\"manifest.webmanifest?v=2\">\n<script>\n// If a copy kept for playing offline will not start, do without it. Saved games are not touched.\nif (navigator.serviceWorker && navigator.serviceWorker.controller) setTimeout(async function () {\n  if (window.miaowtiplyStarted || !navigator.onLine || sessionStorage.getItem('miaowtiply-rescued')) return\n  try {\n    if (!(await fetch(location.pathname, { cache: 'reload' })).ok) return\n    sessionStorage.setItem('miaowtiply-rescued', '1')\n    const reg = await navigator.serviceWorker.getRegistration('./')\n    if (reg) await reg.unregister()\n    for (const name of await caches.keys()) if (name.startsWith('miaowtiply-')) await caches.delete(name)\n    location.reload()\n  } catch (e) {}\n}, 15000)\n</script>\n<!-- stamp -->\n<link rel=\"stylesheet\" href=\"css/style.css?v=3af43f4c\">\n<script type=\"importmap\">{\"imports\":{\"./js/app.js\":\"./js/app.js?v=3af43f4c\",\"./js/art.js\":\"./js/art.js?v=3af43f4c\",\"./js/awake.js\":\"./js/awake.js?v=3af43f4c\",\"./js/cat.js\":\"./js/cat.js?v=3af43f4c\",\"./js/coats.js\":\"./js/coats.js?v=3af43f4c\",\"./js/config.js\":\"./js/config.js?v=3af43f4c\",\"./js/dots.js\":\"./js/dots.js?v=3af43f4c\",\"./js/errors.js\":\"./js/errors.js?v=3af43f4c\",\"./js/facts.js\":\"./js/facts.js?v=3af43f4c\",\"./js/game.js\":\"./js/game.js?v=3af43f4c\",\"./js/learning.js\":\"./js/learning.js?v=3af43f4c\",\"./js/offline.js\":\"./js/offline.js?v=3af43f4c\",\"./js/passport.js\":\"./js/passport.js?v=3af43f4c\",\"./js/progress.js\":\"./js/progress.js?v=3af43f4c\",\"./js/qr.js\":\"./js/qr.js?v=3af43f4c\",\"./js/round.js\":\"./js/round.js?v=3af43f4c\",\"./js/save.js\":\"./js/save.js?v=3af43f4c\",\"./js/scrub.js\":\"./js/scrub.js?v=3af43f4c\",\"./js/sync.js\":\"./js/sync.js?v=3af43f4c\",\"./js/tracker.js\":\"./js/tracker.js?v=3af43f4c\",\"./js/update.js\":\"./js/update.js?v=3af43f4c\"}}</script>\n<script type=\"module\" src=\"js/errors.js?v=3af43f4c\"></script>\n<script type=\"module\" src=\"js/app.js?v=3af43f4c\"></script>\n<!-- /stamp -->\n</head>\n<body>\n<main id=\"app\"></main>\n<div id=\"say\" role=\"status\" aria-live=\"polite\"></div>\n<noscript>This game needs JavaScript.</noscript>\n</body>\n</html>\n"
 
 const PRE = 'miaowtiply-', MINE = PRE + VERSION, HOME = new URL('./', self.location).href
 const at = path => new URL(path, HOME).href

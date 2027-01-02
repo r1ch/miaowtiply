@@ -58,15 +58,19 @@ export const isOlder = (s, than) => !isBlank(s) && (than.earned > s.earned || th
 
 export const isBlank = s => s.stage === 'home' && !s.coins && !s.items.length && !Object.keys(s.facts).length
 
-const ID = /[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i
-export const findId = text => ID.exec(String(text ?? ''))?.[0].toLowerCase() ?? null
+// Finds an ID in a link, or as typed from a passport: in fours, with gaps, dashes or neither
+const ID = /(?<![0-9a-f])[0-9a-f]{4}(?:[-\s]*[0-9a-f]{4}){7}(?![0-9a-f])/i
+export function findId(text) {
+  const hex = ID.exec(String(text ?? ''))?.[0].replace(/[-\s]/g, '').toLowerCase()
+  return hex && /^.{12}4.{3}[89ab]/.test(hex) ? dashed(hex) : null
+}
+const dashed = hex => [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
 
 export function newId(source = globalThis.crypto) {
   const b = source.getRandomValues(new Uint8Array(16))
   b[6] = b[6] & 0x0f | 0x40
   b[8] = b[8] & 0x3f | 0x80
-  const hex = [...b].map(x => x.toString(16).padStart(2, '0')).join('')
-  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
+  return dashed([...b].map(x => x.toString(16).padStart(2, '0')).join(''))
 }
 
 const PLAYER = 'miaowtiply-player', FIRST_KEY = 'miaowtiply' // where games lived before players had IDs

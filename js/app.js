@@ -16,6 +16,7 @@ import { createWatch, createUnsent } from './awake.js'
 import { isOpen, setOpen } from './tracker.js'
 import { square, VIEWS, learnedOverTime, median } from './progress.js'
 import { qrSvg } from './qr.js'
+import { passportSvg, toPicture } from './passport.js'
 
 const VERSION = new URL(import.meta.url).searchParams.get('v') ?? 'unstamped'
 const device = deviceStore()
@@ -155,12 +156,14 @@ async function useOther() {
 function compare() {
   const theirs = other ?? sync.clash
   if (!theirs) return go(place)
-  const card = (title, s, act, label) => `<div class="game"><h2>${title}</h2>${s.cat ? catPicture(s.cat.look, 'awake', s.wearing) : ''}
-    <p>${s.cat ? esc(s.cat.name) : 'No cat yet'}<br>${num(s.coins)} coins${s.earned ? `, ${num(s.earned)} earned in all` : ''}<br>${Object.values(s.facts).filter(isLearned).length} questions learned${s.saved ? `<br>Played ${new Date(s.saved).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}</p>
+  const endOf = id => other ? `<br>Player ID ends in ${id.slice(-5)}` : ''
+  const card = (title, s, act, label, id) => `<div class="game"><h2>${title}</h2>${s.cat ? catPicture(s.cat.look, 'awake', s.wearing) : ''}
+    <p>${s.cat ? esc(s.cat.name) : 'No cat yet'}<br>${num(s.coins)} coins${s.earned ? `, ${num(s.earned)} earned in all` : ''}<br>${Object.values(s.facts).filter(isLearned).length} questions learned${s.saved ? `<br>Played ${new Date(s.saved).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}${endOf(id ?? '')}</p>
     <button class="btn" data-act="${act}">${label}</button></div>`
   app.innerHTML = `<div class="moment"><h1>Which game do you want to keep here?</h1>
     <p>${other ? 'This device already has a different game.' : 'This game was also played on another device. Only one can carry on.'}</p>
-    <div class="games">${card('On this device', state, 'keep-mine', 'Keep this one')}${card(other ? 'The other game' : 'On the other device', theirs.state, 'use-theirs', 'Use this one')}</div></div>`
+    <div class="games">${card(other ? 'Already on this device' : 'On this device', state, 'keep-mine', 'Keep this one', device.id)}${card(other ? 'The game you are opening' : 'On the other device', theirs.state, 'use-theirs', 'Use this one', other?.id)}</div>
+    ${other ? '<p>Neither game is deleted. To come back to the other one later, you need its own passport or player ID.</p>' : ''}</div>`
 }
 
 // A link from another device: .../#player=ID. Taken out of the address bar straight away.
@@ -657,6 +660,7 @@ const link = () => `${location.origin}${location.pathname}#player=${device.id}`
 const otherDevice = () => !sync.on ? '' : `<h2>Play on another device</h2>
   <p>Scan this with the other device's camera, or open the link there. Keep it private: anyone with this ID can open and change the game.</p>
   <div class="row">${qrSvg(link())}<div class="ids"><code>${device.id}</code><button class="btn" data-act="copy-link">Copy link</button><button class="btn plain" data-act="copy-id">Copy ID</button></div></div>
+  <div class="row"><button class="btn go" data-act="passport">Cat passport</button></div><p>A page to print or keep as a picture. If this device is ever lost or cleared, it gets the game back.</p>
   <p>Or bring a game to this device:</p><div class="row"><input id="other-id" aria-label="Player ID or link" placeholder="Paste a player ID or link" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn" data-act="open-id">Open it</button></div>`
 
 function grownups() {
@@ -675,6 +679,39 @@ function grownups() {
     <h2>Start the whole game again</h2><p>This removes the cat, the coins and everything learned ${sync.on ? 'for this player, on every device' : 'on this device'}. It cannot be undone.</p>
     <div class="row"><button class="btn plain hold" data-hold="restart">Hold to erase and start again</button></div>
     <div class="row"><button class="btn go" data-act="home">Done</button></div></div></div>`
+}
+
+// Drawn before the screen opens, so it never shows half a page
+let page = null // { file, url }
+async function openPassport() {
+  say('Making the passport...')
+  await sync.now()
+  if (!device.sync.revision) return say('This game has not been saved online yet, so a passport could not bring it back. Connect to the internet and try again.')
+  const { cat } = state, adopted = state.stage === 'care'
+  const svg = passportSvg({
+    picture: adopted ? catPicture(cat.look, 'awake', G.worn(state, today())) : visitor, name: adopted ? cat.name : 'A cat of my own, soon',
+    kind: adopted ? CATS.find(c => c.id === cat.look).look : `With ${VISITOR} from the adoption centre`, id: device.id, qr: qrSvg(link()), address: location.host + location.pathname, on: date(today())
+  })
+  try {
+    const file = new File([await toPicture(svg)], 'cat-passport.png', { type: 'image/png' })
+    if (page) URL.revokeObjectURL(page.url)
+    page = { file, url: URL.createObjectURL(file) }
+  } catch (e) { window.reportError?.(e); return say('The passport could not be made on this device. Try another one.') }
+  if (show === grownups) go(passport)
+}
+function passport() {
+  app.innerHTML = `<div class="moment passport"><img src="${page.url}" alt="Cat passport, with the QR code and player ID for this game">
+    <div class="row">${window.print ? '<button class="btn go" data-act="print">Print</button>' : ''}<button class="btn" data-act="save-passport">Save as a picture</button><button class="btn plain" data-act="settings">Back</button></div>
+    <p>If nothing happens, press and hold the picture to save it, or scan it with a phone and print from there. Keep it private: anyone who has it can open and change the game.</p></div>`
+}
+async function savePassport() {
+  const files = [page.file]
+  // Phones and tablets have their own way to save or send a picture
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files })) {
+    try { return await navigator.share({ files }) } catch (e) { if (e.name === 'AbortError') return }
+  }
+  Object.assign(document.createElement('a'), { href: page.url, download: page.file.name }).click()
+  say('Saved with your downloads.')
 }
 
 async function copy(text, done) {
@@ -829,6 +866,10 @@ const acts = {
   square: id => { map.at = map.at === id ? null : id; keepScroll(grownups) },
   'copy-link': () => copy(link(), 'Link copied.'),
   'copy-id': () => copy(device.id, 'Player ID copied.'),
+  passport: () => openPassport(),
+  print: () => window.print(),
+  'save-passport': () => savePassport(),
+  settings: () => go(grownups),
   'open-id': () => openPlayer(findId(app.querySelector('#other-id').value)),
   later: id => { state.settings.later = id; save(); keepScroll(grownups) }
 }
