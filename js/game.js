@@ -76,6 +76,13 @@ export function goalNow(state) {
   return { item, price, box, have: Math.min(state.coins, price), ready: !box && state.coins >= price }
 }
 
+// The line under every savings bar. Nothing when there are enough coins but something else has to come first.
+export function toGo({ have, price, box }, isCat) {
+  const n = Math.ceil(price - have)
+  if (n > 0) return `${n.toLocaleString('en-GB')} ${n === 1 ? 'coin' : 'coins'} to go`
+  return box ? '' : isCat ? 'Hooray! You can bring your cat home now!' : 'Hooray! You can get it now!'
+}
+
 export function buy(state, id) {
   const item = (state.stage === 'care' ? CATALOGUE : HOME_ITEMS).find(i => i.id === id)
   if (!item || owns(state, item) || boxFor(state, item) || !pay(state, priceOf(state, item))) return false

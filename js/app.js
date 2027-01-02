@@ -236,12 +236,12 @@ const shop = (list, first = '') => `<ul class="list">${first}${list.map(i => {
 
 const isCat = item => CATS.includes(item)
 const picture = (item, mood) => isCat(item) ? catPicture(item.id, mood) : icon(item)
-const bar = ({ have, price }) => `<span class="fill" aria-hidden="true"><i style="width:${have / price * 100}%"></i></span><span>${num(have)} of ${num(price)}</span>`
+const bar = (g, cat) => `<span class="fill" aria-hidden="true"><i style="width:${g.have / g.price * 100}%"></i></span><span class="togo"><span>${num(g.have)} of ${num(g.price)}</span> <b>${G.toGo(g, cat)}</b></span>`
 
 function goalCard() {
   const g = G.goalNow(state)
   return !g ? '' : `<button class="saving-for" data-act="${isCat(g.item) ? 'cat' : 'big'}" data-id="${g.item.id}">${picture(g.item, 'happy')}
-    <span><b>${g.ready ? 'You have enough for' : 'Saving up for'} ${g.item.name ?? g.item.look}</b>${bar(g)}${g.box ? `<small>${needs(g.box)}</small>` : ''}</span></button>`
+    <span><b>${g.ready ? 'You have enough for' : 'Saving up for'} ${g.item.name ?? g.item.look}</b>${bar(g, isCat(g.item))}${g.box ? `<small>${needs(g.box)}</small>` : ''}</span></button>`
 }
 
 const left = cost => `You will have ${num(state.coins - cost)} ${state.coins - cost === 1 ? 'coin' : 'coins'} left.` // shown before anything big is bought
@@ -290,7 +290,7 @@ function tracker() {
   if (!folded()) return `<div class="tracker"><div>${step < 5 ? goalPath() : ''}${step > 2 ? goalCard() : ''}</div><button class="fold" data-act="fold" aria-expanded="true" aria-label="Make this smaller">${arrow}</button></div>`
   const [image, words] = step === 1 ? [house, things(G.stillNeeded(state))] : step === 2 ? [visitor, `Ready for ${VISITOR}'s visit`]
     : !g ? [coin, 'Choose a cat'] : [picture(g.item, 'face'), g.ready ? (isCat(g.item) ? 'Ready to bring home!' : 'Ready to buy!') : `${num(g.have)} of ${num(g.price)}`]
-  return `<button class="tracker slim-line" data-act="fold" aria-expanded="false" aria-label="${words}. Show more">${image}<b>${words}</b>${arrow}</button>`
+  return `<button class="tracker slim-line" data-act="fold" aria-expanded="false" aria-label="${words}${step > 2 && g && !g.ready ? `, ${G.toGo(g)}` : ''}. Show more">${image}<b>${words}</b>${arrow}</button>`
 }
 
 const homePanel = () => G.homeReady(state)

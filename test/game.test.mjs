@@ -264,6 +264,18 @@ test('a price never goes up for the cat being saved for, but may go down', () =>
   assert.ok(G.adopt(t, 'calico', 'Moon', T))
 })
 
+test('coins to go: counts down, and cheers at the end', () => {
+  const at = (coins, id = 'moonlight') => { const s = approved(coins); G.setGoal(s, id); return G.toGo(G.goalNow(s), true) }
+  assert.equal(at(1060), '2,940 coins to go')
+  assert.equal(at(3999), '1 coin to go')
+  for (const coins of [4000, 9999]) assert.equal(at(coins), 'Hooray! You can bring your cat home now!')
+  assert.equal(at(1060, 'black'), '440 coins to go') // a different cat
+  const s = approved(1060); s.goal = { id: 'moonlight', price: 7000 }
+  assert.equal(G.toGo(G.goalNow(s), true), '2,940 coins to go') // chosen when it cost more
+  assert.equal(G.toGo({ have: 500, price: 500, box: {} }), '') // the box comes first
+  assert.equal(G.toGo({ have: 500, price: 500 }), 'Hooray! You can get it now!')
+})
+
 test('when cats get cheaper, whoever is saving for one pays the new price', () => {
   for (const c of CATS) {
     const s = approved(c.price); s.goal = { id: c.id, price: c.price * 2 } // chosen when it cost more
