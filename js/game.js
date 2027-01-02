@@ -164,6 +164,17 @@ export function runningOut(state, kind, today) {
   return waiting && !left ? 'out' : left - waiting <= 0 ? 'last' : null
 }
 
+// Today's jobs, and what is worth knowing early. Only ever today: a missed day is never mentioned.
+// out: what has to be bought before this job can be finished. low: what will not last past today.
+export function jobsToday(state, today) {
+  const now = catToday(state, today), scoops = clumpsLeft(state, today)
+  const jobs = ['feed', 'water', 'litter'].map(id => {
+    const kind = NEEDS[id], first = id === 'litter' ? scoops : 0
+    return { id, done: now.done[id], scoops: first, out: kind && !now.done[id] && !first && !usesLeft(state, kind) ? kind : null }
+  })
+  return { jobs, left: jobs.filter(j => !j.done).length, low: Object.values(NEEDS).filter(kind => runningOut(state, kind, today) && !jobs.some(j => j.out === kind)), vet: now.vet, vetIn: now.vetIn }
+}
+
 // ---- The litter tray: scoop every clump, which is free, then top it up ----
 
 export function clumpsLeft(state, today) {

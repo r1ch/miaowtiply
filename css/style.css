@@ -51,18 +51,21 @@ button:focus-visible { outline: 4px solid #F2C14B; outline-offset: 2px; }
 .thing.can { border-color: var(--go); background: #FFF4F7; }
 .thing.can .price { background: var(--go); color: #fff; border-radius: 12px; padding: 8px 10px; }
 .thing.have { background: #E9F4EF; border-color: #BFE0D1; color: var(--good); }
-.jobs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.job { min-height: 88px; padding: 8px; border-radius: 16px; background: var(--card); border: 2px solid var(--go); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; }
-.job.done { border-color: #BFE0D1; background: #E9F4EF; color: var(--good); } .job.short { border-color: var(--line); color: var(--soft); }
-.cupboard { flex: none; background: #fff; border: 2px solid var(--line); border-radius: 16px; padding: 8px 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: left; } .cupboard > span { display: flex; align-items: center; gap: 10px; line-height: 1.15; }
-.cupboard small { display: block; color: var(--soft); font-size: 15px; } .cupboard .low small { color: var(--go); } .bags { display: flex; gap: 4px; } .cupboard .bag { height: 44px; width: auto; }
+.today { flex: none; background: #fff; border: 2px solid var(--line); border-radius: 18px; padding: 10px 12px; display: grid; gap: 8px; } .today h2 { font-size: 21px; } .today > div > p { color: var(--soft); font-size: 16px; }
+.jobs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.job { position: relative; min-height: 104px; padding: 6px 4px; border-radius: 14px; background: #FFF4F7; border: 2px solid var(--go); display: grid; justify-items: center; align-content: center; gap: 2px; text-align: center; line-height: 1.15; }
+.job > svg:first-child { width: 56px; height: 44px; } .job span { font-size: 15px; color: var(--go); } .job.done { border-color: #BFE0D1; background: #E9F4EF; } .job.done, .job.done span { color: var(--good); } .job.done > svg:first-child { opacity: .55; }
+.tick { width: 26px; height: 26px; flex: none; } .job .tick { position: absolute; top: 4px; right: 4px; }
+.today .cheer { min-height: 0; justify-content: flex-start; gap: 10px; }
+.soon { display: grid; gap: 4px; font-size: 16px; color: var(--soft); } .soon h3 { margin: 0; font-size: 15px; } .soon button { min-height: 48px; padding: 4px 12px; background: var(--paper); border-radius: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; color: var(--ink); } .soon button b { color: var(--calm); white-space: nowrap; display: flex; align-items: center; gap: 8px; } .soon p { padding: 4px 12px; }
+.shelf.wanted { outline: 3px solid var(--go); }
+.bags { display: flex; gap: 4px; }
 .shelves { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: min(100%, 720px); } .shelf { background: #fff; border-radius: 20px; padding: 12px; display: grid; gap: 8px; align-content: start; } .shelf .bags { justify-content: center; height: 76px; align-items: center; color: var(--soft); } .shelf .bags .bag { height: 76px; } .shelf .thing { grid-template-columns: 36px 1fr auto; } .shelf .thing .bag { width: 36px; } .purse-line { font-size: 24px; }
 .hands { display: grid; gap: 12px; justify-items: center; text-align: center; align-content: start; }
 .tray { position: relative; width: min(100%, 440px); aspect-ratio: 320 / 170; } .tray > svg { width: 100%; height: 100%; } .clump { position: absolute; width: 72px; height: 64px; margin: -32px 0 0 -36px; padding: 2px; background: none; } .clump svg { width: 100%; height: 100%; }
 .pouring { width: min(100%, 440px); display: flex; align-items: flex-end; justify-content: space-between; } .pouring .bowl { width: 52%; margin-top: 70px; } .tip { width: 36%; padding: 4px; background: none; touch-action: none; cursor: grab; } .tip svg { width: 100%; max-height: 190px; }
 .top-up { display: inline-flex; align-items: center; gap: 10px; } .top-up .bag { height: 44px; width: auto; }
 .pour { animation: pour 3.4s ease-in-out both; } .bit { opacity: 0; animation: bit .6s ease-in 3; } @keyframes pour { 0% { opacity: 0; transform: translate(60px, -60px); } 15%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translate(60px, -60px); } } @keyframes bit { 0% { opacity: 1; transform: none; } 90% { opacity: 1; } 100% { opacity: 0; transform: translateY(112px); } }
-.news { background: #FFF0C9; border-radius: 16px; padding: 12px 14px; display: flex; gap: 12px; align-items: center; justify-content: space-between; }
 
 .goal { background: #fff; border: 2px solid var(--line); border-radius: 18px; padding: 10px 12px; display: grid; gap: 8px; justify-items: center; }
 .goal b { font-size: 20px; }

@@ -126,6 +126,23 @@ test('every clump is scooped before the top-up, and a half-done tray is remember
   assert.deepEqual([1, 2, 3, 9, 300].map(d => G.clumpsLeft(s, day(d))), [3, 4, 5, 5, 5])
 })
 
+test('jobs for today: what is left, what needs buying, and what is worth knowing early', () => {
+  const s = withCat(1000), at = (d = T) => G.jobsToday(s, d), job = (id, d) => at(d).jobs.find(j => j.id === id)
+  s.cat.supplies = { food: [{ of: 5, left: 5 }], litter: [] }
+  assert.deepEqual([at().left, at().low, job('litter').scoops, job('litter').out], [3, ['litter'], 3, null]) // scooping comes first, with a word about the litter
+  for (let i = 0; i < 3; i++) G.scoop(s, T)
+  assert.deepEqual([job('litter').out, at().low], ['litter', []]) // said once, on the job itself
+  G.buyBag(s, 'litter', 'small')
+  for (const id of ['water', 'feed', 'litter']) assert.ok(G.doJob(s, id, T))
+  assert.deepEqual([at().left, at().low], [0, []])
+  s.cat.supplies.food = []
+  assert.deepEqual([at().left, at().low], [0, ['food']])
+  const late = at(day(200))
+  assert.deepEqual([late.left, late.jobs.length, job('feed', day(200)).out], [3, 3, 'food']) // however long away, three jobs
+  s.cat.vetDue = day(3); assert.deepEqual([at().vet, at().vetIn], ['soon', 3])
+  s.cat.vetDue = day(4); assert.equal(at().vet, null)
+})
+
 test('the nearly-out note comes one day ahead', () => {
   const s = withCat(0), at = (left, d = T) => { s.cat.supplies.food = left ? [{ of: 5, left }] : []; return G.runningOut(s, 'food', d) }
   assert.deepEqual([at(2), at(1), at(0)], [null, 'last', 'out'])

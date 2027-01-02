@@ -323,24 +323,32 @@ function ready(justBought) {
   wave()
 }
 
-function carePanel(now) {
-  const { cat } = state, name = esc(cat.name)
-  const day = today(), clumps = G.clumpsLeft(state, day)
-  const job = (id, label, doneLabel, detail, act = 'job', arg = id) => now.done[id] ? `<button class="job done" disabled>${doneLabel}</button>`
-    : `<button class="job" data-act="${act}" data-id="${arg}">${label}<span>${detail}</span></button>`
-  const from = (id, kind, label, doneLabel, detail) => G.usesLeft(state, kind) || clumps && id === 'litter'
-    ? job(id, label, doneLabel, detail, 'hands') : job(id, label, doneLabel, `Get more ${kind}`, 'cupboard', '')
+const carePanel = now => `${jobsCard(now)}${tracker()}${plays()}${doors()}<div class="shop">${shelves(now)}</div>`
+
+// Everything there is to do for the cat today. It shrinks to one cheerful line when it is all done.
+const water = '<svg viewBox="0 0 60 52" aria-hidden="true"><path d="M4 22h52l-7 24q-1 4-5 4H16q-4 0-5-4z" fill="#5E8FD0"/><ellipse cx="30" cy="22" rx="26" ry="9" fill="#3F6FB3"/><ellipse cx="30" cy="23" rx="21" ry="6" fill="#BFE3F7"/><path d="M30 1q7 8 7 12a7 7 0 0 1-14 0q0-4 7-12z" fill="#7CC4EC"/></svg>'
+const tick = '<svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#22795A"/><path d="M6.5 12.5l4 4 7-8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+const full = kind => bagPicture(kind, { of: 1, left: 1 })
+function jobsCard(now) {
+  const { jobs, left, low, vet, vetIn } = G.jobsToday(state, today()), name = esc(state.cat.name)
+  const looks = {
+    feed: () => [full('food'), 'Food', 'Fed', uses('food')],
+    water: () => [water, 'Water', 'Fresh', 'Free'],
+    litter: n => [trayPicture, 'Litter tray', 'Clean', n ? `${n} to scoop` : 'Now top it up']
+  }
+  const button = ({ id, done, scoops, out }) => {
+    const [image, label, did, detail] = looks[id](scoops)
+    return done ? `<div class="job done">${image}<b>${label}</b><span>${did}</span>${tick}</div>`
+      : `<button class="job" data-act="${out ? 'cupboard' : id === 'water' ? 'job' : 'hands'}" data-id="${out ?? id}">${image}<b>${label}</b><span>${out ? `Get more ${out}` : detail}</span></button>`
+  }
+  const soon = [
+    ...low.map(kind => `<button data-act="cupboard" data-id="${kind}"><span>${SUPPLIES[kind].name} is running low: ${uses(kind)} left</span><b>Get more</b></button>`),
+    ...vet === 'due' ? [`<button data-act="vet"><span>${name} is ready for a check-up at the vet</span><b>Go ${price(CARE.vet.price)}</b></button>`]
+      : vet ? [`<p>Vet check-up in ${vetIn} ${vetIn === 1 ? 'day' : 'days'}: ${CARE.vet.price} coins</p>`] : []
+  ]
   const mood = now.hungry ? `${name} is so happy to see you! And ready for a meal.` : now.level.text.replace('{cat}', name)
-  const vet = now.vet === 'due'
-    ? `<div class="news"><span>It is time for ${name}'s check-up at the vet.</span><button class="btn" data-act="vet" ${state.coins < CARE.vet.price ? 'disabled' : ''}>Go ${price(CARE.vet.price)}</button></div>`
-    : now.vet === 'soon' ? `<div class="news"><span>Vet check-up in ${now.vetIn} ${now.vetIn === 1 ? 'day' : 'days'}. It costs ${CARE.vet.price} coins.</span></div>` : ''
-  return `<p>${mood}</p>
-    <div class="jobs">${job('water', 'Fresh water', 'Water is fresh', 'Free')}${from('feed', 'food', 'Feed', 'Fed today', uses('food'))}${from('litter', 'litter', clumps ? 'Scoop the tray' : 'Top up the tray', 'Tray is clean', clumps ? `${clumps} to scoop` : uses('litter'))}</div>
-    <button class="cupboard" data-act="cupboard" aria-label="Cupboard: ${uses('food')} and ${uses('litter')} left">${['food', 'litter'].map(kind => {
-      const low = G.runningOut(state, kind, day)
-      return `<span class="${low ? 'low' : ''}"><span class="bags">${bags(kind)}</span><span>${uses(kind)}<small>${low ? `${low === 'out' ? 'No' : 'Nearly out of'} ${kind}` : 'in the cupboard'}</small></span></span>`
-    }).join('')}</button>
-    ${vet}${tracker()}${plays()}${doors()}<div class="shop">${shelves(now)}</div>`
+  return `<section class="today ${left ? '' : 'finished'}" aria-label="Jobs for today">${left ? `<div><h2>Jobs for today</h2><p>${mood}</p></div><div class="jobs">${jobs.map(button).join('')}</div>` : `<p class="cheer">${tick}<b>All done! ${name} is happy and cosy.</b></p>`}
+    ${soon.length ? `<div class="soon"><h3>Coming up</h3>${soon.join('')}</div>` : ''}</section>`
 }
 
 // ---- The shop, in tabs ----
@@ -404,13 +412,15 @@ const ROOMS = { toys: playing, outfits: dressing }
 const uses = kind => { const n = G.usesLeft(state, kind); return `${n} ${SUPPLIES[kind].use}${n === 1 ? '' : 's'}` }
 const bags = kind => state.cat.supplies[kind].map(bag => bagPicture(kind, bag)).join('')
 
+let wanted = null // the kind a job is waiting for, if that is why the cupboard was opened
 function cupboard() {
-  const full = kind => state.cat.supplies[kind].length >= SUPPLIES.maxBags
-  app.innerHTML = `<div class="moment store"><div class="row"><h1>Cupboard</h1><div class="purse-line price">${coin}${num(state.coins)}</div></div><div class="shelves">${['food', 'litter'].map(kind => `<div class="shelf">
+  const ready = wanted && G.usesLeft(state, wanted), job = wanted === 'food' ? 'feed' : 'litter'
+  const isFull = kind => state.cat.supplies[kind].length >= SUPPLIES.maxBags
+  app.innerHTML = `<div class="moment store"><div class="row"><h1>Cupboard</h1><div class="purse-line price">${coin}${num(state.coins)}</div></div><div class="shelves">${['food', 'litter'].map(kind => `<div class="shelf ${kind === wanted ? 'wanted' : ''}">
       <h2>${SUPPLIES[kind].name}</h2><div class="bags">${bags(kind) || '<i>Empty</i>'}</div><p>${uses(kind)} left</p>
-      ${full(kind) ? '<p>This shelf is full.</p>' : SUPPLIES[kind].bags.map(b => `<button class="thing ${state.coins >= b.price ? 'can' : ''}" data-act="bag" data-id="${kind} ${b.id}">${bagPicture(kind, { of: 1, left: 1 })}
+      ${isFull(kind) ? '<p>This shelf is full.</p>' : SUPPLIES[kind].bags.map(b => `<button class="thing ${state.coins >= b.price ? 'can' : ''}" data-act="bag" data-id="${kind} ${b.id}">${full(kind)}
         <span>${b.id === 'big' ? 'Big bag' : 'Small bag'}<small>${b.uses} ${SUPPLIES[kind].use}s</small></span>${price(b.price)}</button>`).join('')}</div>`).join('')}</div>
-    <div class="row">${state.coins < SUPPLIES.food.bags[0].price ? `<button class="btn go" data-act="practise">${paw} Play a round for coins</button>` : ''}<button class="btn plain" data-act="home">Back to ${esc(state.cat.name)}</button></div></div>`
+    <div class="row">${state.coins < SUPPLIES.food.bags[0].price ? `<button class="btn go" data-act="practise">${paw} Play a round for coins</button>` : ''}${ready && !G.catToday(state, today()).done[job] ? `<button class="btn go" data-act="back-to" data-id="${job}">${job === 'feed' ? `Feed ${esc(state.cat.name)}` : 'Do the litter tray'}</button>` : ''}<button class="btn plain" data-act="home">Back to ${esc(state.cat.name)}</button></div></div>`
 }
 
 const SPOTS = [[22, 34], [52, 28], [80, 40], [36, 70], [68, 74]]
@@ -420,7 +430,7 @@ function byHand() {
   const left = G.clumpsLeft(state, today()), bag = state.cat.supplies.litter[0]
   return `<div class="hands"><h2>${left ? 'Tap each clump to scoop it out' : bag ? 'All scooped! Now top it up' : 'All scooped! Now it needs fresh litter'}</h2>
     <div class="tray">${trayPicture}${SPOTS.slice(0, left).map(([x, y]) => `<button class="clump" data-act="scoop" style="left:${x}%;top:${y}%" aria-label="Scoop this clump">${clumpPicture}</button>`).join('')}</div>
-    <div class="row">${left ? '' : bag ? `<button class="btn go top-up" data-act="job" data-id="litter">${bagPicture('litter', bag)} Tip in fresh litter</button>` : '<button class="btn go" data-act="cupboard">Get more litter</button>'}${back}</div></div>`
+    <div class="row">${left ? '' : bag ? `<button class="btn go top-up" data-act="job" data-id="litter">${bagPicture('litter', bag)} Tip in fresh litter</button>` : '<button class="btn go" data-act="cupboard" data-id="litter">Get more litter</button>'}${back}</div></div>`
 }
 const redraw = () => { app.querySelector('.panel').innerHTML = byHand() }
 
@@ -797,13 +807,14 @@ const acts = {
     if (!G.scoop(state, today())) return
     save(); redraw(); app.querySelector('.mess')?.lastElementChild?.remove()
   },
-  cupboard: () => go(cupboard),
+  cupboard: id => { wanted = id || null; go(cupboard) },
+  'back-to': id => { go(place); acts.hands(id) },
   bag: id => {
     const [kind, size] = id.split(' ')
     if (!G.buyBag(state, kind, size)) return say('Play a round to earn more coins.')
     save(); keepScroll(cupboard)
   },
-  vet: () => { if (G.vet(state, today())) { save(); place(); say(`All healthy! Well done, ${state.cat.name}.`) } },
+  vet: () => { if (!G.vet(state, today())) return say(`You need ${num(CARE.vet.price - state.coins)} more coins. There is no rush.`); save(); place(); say(`All healthy! Well done, ${state.cat.name}.`) },
   groom: () => { if (!G.groom(state, today())) return say('Play a round to earn more coins.'); save(); place(); pet?.go('rug', 'brush'); say(`${state.cat.name} looks wonderful.`) },
   pet: () => {
     say(PET[G.trustLevel(state.cat).id].replace('{cat}', state.cat.name))
