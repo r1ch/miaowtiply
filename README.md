@@ -2,7 +2,7 @@
 
 A times tables game for a tablet. Right answers earn coins, coins get your home ready, and a ready home earns you a cat to look after.
 
-Plain HTML, CSS and JavaScript with inline SVG artwork. No build step and no dependencies. Made for the Silk browser on an Amazon Fire, portrait or landscape.
+Plain HTML, CSS and JavaScript with inline SVG artwork. No build step, and nothing it depends on: Playwright is only for testing. Made for the Silk browser on an Amazon Fire, portrait or landscape.
 
 ## How it plays
 
@@ -31,26 +31,31 @@ A question counts as **learned** when it is right first time in under 3 seconds 
 | `js/progress.js` | The grown-ups' progress maps |
 | `js/art.js`, `js/app.js` | Artwork and screens |
 | `js/qr.js`, `js/passport.js` | QR codes, and the cat passport |
+| `test/`, `browser/` | The tests, without and with a real browser |
 | `aws/` | The server for online saving |
 
 ## Run it
 
     npm test
+    npm ci && npx playwright install chromium-headless-shell webkit   # once, for the browser tests
+    npm run browser                                                   # plays the game in real browsers
     npm start     # http://localhost:8123/
     npm run stamp # after changing any file of the game, before pushing
 
 The stamp puts a version on every script, because the site's cache holds on to them for hours and an old one must never run beside a new one. It also makes `sw.js`. Changes don't show on a device that has opened the game before until they are stamped.
 
+The browser tests are in `browser/`: whole journeys, every saved game there has been, playing offline, an update from the version before, and where everything is on six shapes of screen. They use a pretend saving service and can't reach the real one. To run some of them, add part of a name: `npm run browser -- journeys`. To see what happened in a failure, add `--trace on`, then `npx playwright show-trace` with the file it names. On macOS 14 only Chromium runs, and GitHub runs both.
+
 ## Publishing, and going back
 
-Every push is tested on GitHub (`.github/workflows/publish.yml`). A push to `main` that passes is published, and one that fails is not: the site stays as it was.
+Every push is tested on GitHub (`.github/workflows/publish.yml`), in Chromium and WebKit too. A push to `main` that passes is published, and one that fails is not: the site stays as it was. After publishing, `browser/live.mjs` opens the live game and asks the saving service a question that changes nothing. If that fails, the new version is still live, so look at once. GitHub tells whoever pushed about a failure, as set under Settings, Notifications, Actions on their GitHub account.
 
 If a new version turns out to be bad, this goes back to the one before:
 
     npm run back                # a rehearsal: says what it would do, and checks it
-    npm run back -- --publish   # does it
+    npm run back -- --publish   # does it, once the tests on GitHub pass
 
-To go further back, add a commit: `npm run back -- COMMIT --publish`. The old code goes out as a new version, so open games and offline copies move to it as usual. History, the server and your own folder stay as they are. It refuses when saved games have changed format since, because the old version couldn't open them.
+To go further back, add a commit: `npm run back -- COMMIT --publish`. The old code goes out as a new version, so open games and offline copies move to it as usual. History, the server and your own folder stay as they are. It refuses when saved games have changed format since, because the old version couldn't open them. The tests go back with the game; a version from before the browser tests gets the basic ones.
 
 ## Saving and upgrades
 
