@@ -14,7 +14,7 @@ function repo() {
   const git = (...a) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...a], { cwd: dir, encoding: 'utf8', stdio: 'pipe' }).trim()
   execFileSync('git', ['init', '-q', '--bare', '-b', 'main', hub]); execFileSync('git', ['init', '-q', '-b', 'main', dir])
   git('config', 'user.name', 'Test'); git('config', 'user.email', 'test@example.com')
-  for (const f of ['js', 'css', 'icons', 'worker', 'test', 'tools', 'index.html', 'icon.svg', 'manifest.webmanifest', 'sw.js', 'version.json', 'package.json']) cpSync(join(here, f), join(dir, f), { recursive: true })
+  for (const f of ['js', 'css', 'icons', 'worker', 'test', 'browser', 'tools', 'index.html', 'icon.svg', 'manifest.webmanifest', 'sw.js', 'version.json', 'package.json']) cpSync(join(here, f), join(dir, f), { recursive: true })
   git('remote', 'add', 'origin', hub)
   const edit = (file, change) => writeFileSync(join(dir, file), change(readFileSync(join(dir, file), 'utf8')))
   const release = name => { execFileSync(process.execPath, ['tools/stamp.mjs'], { cwd: dir }); git('add', '-A'); git('commit', '-qm', name); git('push', '-q', 'origin', 'main'); return git('rev-parse', 'HEAD') }
@@ -62,4 +62,15 @@ test('it refuses a version whose tests fail, or that was never published', () =>
   r.git('checkout', '-qb', 'idea'); colour(r, 'idea'); r.git('commit', '-qam', 'idea')
   assert.throws(() => r.back({ to: 'idea' }), /never published/)
   assert.equal(r.git('rev-parse', 'origin/main'), now)
+})
+
+test('the browser tests go back with the game, and a version from before there were any gets the basic ones', () => {
+  const r = repo(), spec = 'browser/journeys.spec.mjs'
+  r.git('add', '-A'); r.git('rm', '-rqf', 'browser'); const none = r.release('no browser tests')
+  cpSync(join(here, 'browser'), join(r.dir, 'browser'), { recursive: true }); r.edit(spec, s => s + '// one\n'); colour(r, 1); const one = r.release('one')
+  r.edit(spec, s => s + '// two\n'); colour(r, 2); r.release('two')
+  const there = commit => r.git('ls-tree', '--name-only', commit, 'browser/').split('\n')
+  const a = r.back({ to: one }).commit, b = r.back({ to: none }).commit
+  assert.match(r.git('show', `${a}:${spec}`), /\/\/ one$/)
+  assert.deepEqual(there(b), ['browser/base.mjs', 'browser/live.mjs', 'browser/playwright.config.mjs', 'browser/saves.spec.mjs'])
 })

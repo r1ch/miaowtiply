@@ -9,8 +9,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 // The server, the workflow, the documents and this tool stay as they are now
-const GAME = ['js', 'css', 'icons', 'worker', 'test', 'tools', 'index.html', 'icon.svg', 'manifest.webmanifest', 'sw.js', 'version.json']
+const GAME = ['js', 'css', 'icons', 'worker', 'test', 'browser', 'tools', 'index.html', 'icon.svg', 'manifest.webmanifest', 'sw.js', 'version.json']
 const KEPT = ['test/fixtures', 'tools/back.mjs', 'test/back.test.mjs'] // every saved game there has been must still open
+// The browser tests go back with the game they were written for. A version from before there were any gets these, which
+// open every saved game at home, and check the live site afterwards.
+const ALWAYS = ['browser/base.mjs', 'browser/playwright.config.mjs', 'browser/saves.spec.mjs', 'browser/live.mjs']
 const schemaOf = source => Number(source.match(/export const SCHEMA = (\d+)/)?.[1])
 
 export function goBack({ repo, to, publish = false, remote = 'origin', branch = 'main', test = dir => execFileSync('npm', ['test'], { cwd: dir, stdio: 'pipe' }), log = console.log }) {
@@ -39,7 +42,8 @@ export function goBack({ repo, to, publish = false, remote = 'origin', branch = 
   try {
     inDir('git', 'rm', '-rq', '--ignore-unmatch', ...GAME)
     inDir('git', 'checkout', to, '--', ...GAME.filter(f => git('ls-tree', '--name-only', to, f)))
-    inDir('git', 'checkout', now, '--', ...KEPT.filter(f => git('ls-tree', '--name-only', now, f)))
+    const keep = show(to, 'browser/live.mjs') ? KEPT : [...KEPT, ...ALWAYS]
+    inDir('git', 'checkout', now, '--', ...keep.filter(f => git('ls-tree', '--name-only', now, f)))
     // A mark in the page makes it a new version, even though the code is old
     const page = join(dir, 'index.html')
     writeFileSync(page, readFileSync(page, 'utf8').replace(/<!-- back .*? -->\n/g, '').replace('<!-- stamp -->', `<!-- back ${now.slice(0, 7)} to ${to.slice(0, 7)} -->\n<!-- stamp -->`))
@@ -50,7 +54,7 @@ export function goBack({ repo, to, publish = false, remote = 'origin', branch = 
     inDir('git', 'commit', '-q', '-m', `Go back to ${what}`, '-m', `Back-to: ${to}`)
     if (publish) inDir('git', 'push', '-q', remote, `HEAD:refs/heads/${branch}`) // refused if anyone has pushed since
     log(publish ? `Going back to ${what}. Pushed as version ${stamp}. It is live once the tests on GitHub pass, and open games move to it within about a minute.`
-      : `Rehearsal only. This would go back to ${what}, as version ${stamp}. Saved games fit, and its tests pass.\nTo do it: npm run back -- ${to.slice(0, 7)} --publish`)
+      : `Rehearsal only. This would go back to ${what}, as version ${stamp}. Saved games fit, and its tests pass. GitHub tries it in real browsers too, before it is published.\nTo do it: npm run back -- ${to.slice(0, 7)} --publish`)
     return { to, version: stamp, commit: inDir('git', 'rev-parse', 'HEAD') }
   } finally {
     if (existsSync(dir)) git('worktree', 'remove', '--force', dir)

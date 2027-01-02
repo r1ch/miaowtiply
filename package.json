@@ -4,8 +4,12 @@
   "type": "module",
   "scripts": {
     "test": "node --test test/*.test.mjs aws/test/*.test.mjs",
+    "browser": "playwright test -c browser",
     "stamp": "node tools/stamp.mjs",
     "back": "node tools/back.mjs",
     "start": "python3 -m http.server 8123"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
   }
 }

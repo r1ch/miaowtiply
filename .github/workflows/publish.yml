@@ -1,4 +1,5 @@
 # Tests every push. Only a push to main that passes is published to https://bradi.sh/miaowtiply/
+# Afterwards it checks the live site. GitHub emails whoever pushed when any of this fails.
 name: Test and publish
 on:
   push:
@@ -26,8 +27,43 @@ jobs:
         with:
           path: site
 
+  # Plays the game in real browsers, against a pretend saving service. See browser/base.mjs.
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: chromium, install: chromium-headless-shell }
+          - { browser: webkit, install: webkit }
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # one test moves from the version before to this one
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-${{ matrix.install }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps ${{ matrix.install }}
+      - run: npm run browser -- --project ${{ matrix.browser }}
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: what-went-wrong-${{ matrix.browser }} # pictures and traces, of made-up players only
+          path: test-results
+          retention-days: 3
+          if-no-files-found: ignore
+
   publish:
-    needs: test
+    needs: [test, browser]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -43,3 +79,25 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # Only looks, and changes nothing. A bad version is undone by hand, with npm run back.
+  live:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-chromium-headless-shell-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium-headless-shell
+      - run: node browser/live.mjs
