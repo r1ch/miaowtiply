@@ -1,6 +1,9 @@
 // Every price, threshold and piece of pacing lives here.
 
 // Online saving. Empty means off: games stay on the device, and the controls for other devices are hidden.
+// Keep a copy of the game on the device, so it opens without a connection? false takes it off every device again: see README.md.
+export const OFFLINE = true
+
 export const ONLINE = { api: 'https://fm8fv0y22c.execute-api.eu-west-1.amazonaws.com' }
 
 export const ROUND = {

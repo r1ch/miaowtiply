@@ -21,10 +21,24 @@
 <link rel="icon" href="icon.svg?v=2" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/touch-180.png?v=2">
 <link rel="manifest" href="manifest.webmanifest?v=2">
+<script>
+// If a copy kept for playing offline will not start, do without it. Saved games are not touched.
+if (navigator.serviceWorker && navigator.serviceWorker.controller) setTimeout(async function () {
+  if (window.miaowtiplyStarted || !navigator.onLine || sessionStorage.getItem('miaowtiply-rescued')) return
+  try {
+    if (!(await fetch(location.pathname, { cache: 'reload' })).ok) return
+    sessionStorage.setItem('miaowtiply-rescued', '1')
+    const reg = await navigator.serviceWorker.getRegistration('./')
+    if (reg) await reg.unregister()
+    for (const name of await caches.keys()) if (name.startsWith('miaowtiply-')) await caches.delete(name)
+    location.reload()
+  } catch (e) {}
+}, 15000)
+</script>
 <!-- stamp -->
-<link rel="stylesheet" href="css/style.css?v=2dad47b9">
-<script type="importmap">{"imports":{"./js/app.js":"./js/app.js?v=2dad47b9","./js/art.js":"./js/art.js?v=2dad47b9","./js/awake.js":"./js/awake.js?v=2dad47b9","./js/cat.js":"./js/cat.js?v=2dad47b9","./js/coats.js":"./js/coats.js?v=2dad47b9","./js/config.js":"./js/config.js?v=2dad47b9","./js/dots.js":"./js/dots.js?v=2dad47b9","./js/facts.js":"./js/facts.js?v=2dad47b9","./js/game.js":"./js/game.js?v=2dad47b9","./js/learning.js":"./js/learning.js?v=2dad47b9","./js/progress.js":"./js/progress.js?v=2dad47b9","./js/qr.js":"./js/qr.js?v=2dad47b9","./js/round.js":"./js/round.js?v=2dad47b9","./js/save.js":"./js/save.js?v=2dad47b9","./js/sync.js":"./js/sync.js?v=2dad47b9","./js/tracker.js":"./js/tracker.js?v=2dad47b9","./js/update.js":"./js/update.js?v=2dad47b9"}}</script>
-<script type="module" src="js/app.js?v=2dad47b9"></script>
+<link rel="stylesheet" href="css/style.css?v=3c52d4b4">
+<script type="importmap">{"imports":{"./js/app.js":"./js/app.js?v=3c52d4b4","./js/art.js":"./js/art.js?v=3c52d4b4","./js/awake.js":"./js/awake.js?v=3c52d4b4","./js/cat.js":"./js/cat.js?v=3c52d4b4","./js/coats.js":"./js/coats.js?v=3c52d4b4","./js/config.js":"./js/config.js?v=3c52d4b4","./js/dots.js":"./js/dots.js?v=3c52d4b4","./js/facts.js":"./js/facts.js?v=3c52d4b4","./js/game.js":"./js/game.js?v=3c52d4b4","./js/learning.js":"./js/learning.js?v=3c52d4b4","./js/offline.js":"./js/offline.js?v=3c52d4b4","./js/progress.js":"./js/progress.js?v=3c52d4b4","./js/qr.js":"./js/qr.js?v=3c52d4b4","./js/round.js":"./js/round.js?v=3c52d4b4","./js/save.js":"./js/save.js?v=3c52d4b4","./js/sync.js":"./js/sync.js?v=3c52d4b4","./js/tracker.js":"./js/tracker.js?v=3c52d4b4","./js/update.js":"./js/update.js?v=3c52d4b4"}}</script>
+<script type="module" src="js/app.js?v=3c52d4b4"></script>
 <!-- /stamp -->
 </head>
 <body>

@@ -8,7 +8,7 @@ Plain HTML, CSS and JavaScript with inline SVG artwork. No build step and no dep
 
 1. **Home:** buy the six things a cat needs (2,250 coins, or 15 perfect rounds).
 2. **Visit:** the adoption centre asks 12 questions. 10 right passes and earns a certificate, and you can try again any time.
-3. **Save up:** choose a cat to save for (2,500 to 20,000 coins). Change your mind any time. Then bring it home and name it.
+3. **Save up:** choose a cat to save for (1,500 to 11,500 coins). Change your mind any time. Then bring it home and name it.
 4. **Care:** a new cat peeks out of its carrier until its first meal or stroke. Fresh water, food and a clean tray each day build trust, which never drops. Food and litter come in bags from the cupboard; the tray is scooped by hand, then topped up. Missed days cost nothing. Vet visits and grooming too, and big things to save for, up to a 20,000-coin cat garden.
 5. **Play and dress up:** nine toys and 21 things to wear. The first of each can be owned straight away. The toy box and the dressing-up box allow more, and open the play room and the dressing room. Playing and dressing up are free, and earn nothing.
 
@@ -26,6 +26,7 @@ A question counts as **learned** when it is right first time in under 3 seconds 
 | `js/round.js`, `js/game.js` | Rounds, shop, visit and cat care |
 | `js/save.js`, `js/sync.js` | Saving on the device, and online |
 | `js/update.js` | Moving to a new version |
+| `js/offline.js`, `worker/` | Opening without a connection |
 | `js/progress.js` | The grown-ups' progress maps |
 | `js/art.js`, `js/app.js` | Artwork and screens |
 | `js/qr.js` | QR codes |
@@ -35,9 +36,9 @@ A question counts as **learned** when it is right first time in under 3 seconds 
 
     npm test
     npm start     # http://localhost:8123/
-    npm run stamp # after changing any js or css, before pushing
+    npm run stamp # after changing any file of the game, before pushing
 
-The stamp puts a version on every script, because the site's cache holds on to them for hours and an old one must never run beside a new one.
+The stamp puts a version on every script, because the site's cache holds on to them for hours and an old one must never run beside a new one. It also makes `sw.js`. Changes don't show on a device that has opened the game before until they are stamped.
 
 ## Saving and upgrades
 
@@ -46,6 +47,17 @@ Each player gets a random ID on first run, and their game is kept under it in th
 Saves carry a schema number, and `js/save.js` upgrades older ones a step at a time, keeping a copy of what was there before. **Never ship a change to the saved game without a migration and a fixture**: see `CLAUDE.md`.
 
 An open game checks `version.json` once a minute and moves to a new version when it is next on the home screen.
+
+## Playing offline
+
+After one visit with a connection, the game opens without one. `sw.js` is a service worker for `/miaowtiply/` only. It stores every file of a version, checks each against its fingerprint, and uses a version only when it is complete. Then the page moves to it at home, as before. Saved games are not part of it, and `version.json` and online saving always go to the network.
+
+If it goes wrong:
+
+- **Switch it off everywhere:** set `OFFLINE = false` in `js/config.js`, stamp, test and push. Each device removes the worker and its files the next time it is online with the game open. Saved games stay. Don't just delete `sw.js`: devices would keep the one they have.
+- **A new version can't be stored:** after half an hour of trying, the page removes the worker and loads from the site.
+- **The old version keeps coming back:** the page removes the worker at its next try, 10 minutes later.
+- **A stored version won't start:** a check in `index.html` removes the worker after 15 seconds, if there is a connection.
 
 ## Online saving
 

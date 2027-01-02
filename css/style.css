@@ -177,3 +177,4 @@ summary { cursor: pointer; padding: 10px 0; } table { border-collapse: collapse;
 @media (prefers-reduced-motion: reduce) { *, *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition: none !important; } .hold.holding::after { animation-duration: 2s !important; } .sparkle { animation: none; } }
 .catching { position: fixed; inset: 0; z-index: 6; display: grid; place-items: center; background: #FFFFFF99; } .catching[hidden] { display: none; }
 .catching p { background: var(--night); color: #fff; padding: 14px 24px; border-radius: 16px; display: flex; align-items: center; gap: 12px; } .catching svg { width: 30px; }
+.offline { position: fixed; left: 14px; top: 72px; margin: 0; z-index: 4; background: #2F2A4FCC; color: #fff; font-size: 13px; padding: 3px 12px; border-radius: 12px; white-space: nowrap; pointer-events: none; } .offline[hidden] { display: none; }

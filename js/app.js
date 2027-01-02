@@ -1,5 +1,5 @@
 // The screens. Rules live in game.js, round.js and learning.js.
-import { HOME_ITEMS, EXTRAS, CARE, BOXES, SUPPLIES, CLUMPS, CATS, NAME_IDEAS, NAME_LENGTH, VISIT, VISITOR, TABLES, LEARNED, ONLINE } from './config.js'
+import { HOME_ITEMS, EXTRAS, CARE, BOXES, SUPPLIES, CLUMPS, CATS, NAME_IDEAS, NAME_LENGTH, VISIT, VISITOR, TABLES, LEARNED, ONLINE, OFFLINE } from './config.js'
 import * as G from './game.js'
 import { createRound } from './round.js'
 import { record, pickRound, pickVisit, isLearned } from './learning.js'
@@ -11,6 +11,7 @@ import { OUTFITS, TOYS } from './coats.js'
 import { deviceStore, findId, isBlank } from './save.js'
 import { createSync } from './sync.js'
 import { createUpdater } from './update.js'
+import { createOffline } from './offline.js'
 import { createWatch, createUnsent } from './awake.js'
 import { isOpen, setOpen } from './tracker.js'
 import { square, VIEWS, learnedOverTime, median } from './progress.js'
@@ -45,7 +46,7 @@ const price = n => n ? `<span class="price">${coin}${num(n)}</span>` : 'Free'
 const secs = ms => `${(ms / 1000).toFixed(1)} seconds`
 const fact = q => { const { a, b, division } = parse(q.id); return division ? `${a * b} ÷ ${a} = ${b}` : `${q.text} = ${q.answer}` }
 
-function go(screen) { sayBox.classList.remove('show'); pet = hands = null; offLap = false; show = screen; show() }
+function go(screen) { sayBox.classList.remove('show'); pet = hands = null; offLap = false; show = screen; show(); offlineNote() }
 let sayTimer
 function say(text, fromVisitor) {
   sayBox.innerHTML = `${fromVisitor ? visitor : ''}<span>${esc(text)}</span>`
@@ -93,11 +94,16 @@ const sync = createSync({
   onNewer: () => updater.check()
 })
 
+const offline = createOffline({ version: VERSION, wanted: OFFLINE })
 const updater = createUpdater({
+  offline, online: () => navigator.onLine,
   current: VERSION, page: location.pathname + location.search, memory: sessionStorage,
   isSafe: () => show === place && !hands || show === stuck,
   reload: () => location.reload()
 })
+// A quiet note at home while there is no connection. Nothing is shown during a round.
+const note = document.body.appendChild(Object.assign(document.createElement('p'), { className: 'offline', hidden: true, textContent: 'Offline - your game is saved on this device' }))
+const offlineNote = () => { note.hidden = show !== place || !!quiz || navigator.onLine && !sync.cutOff }
 const awake = () => !document.hidden && navigator.onLine
 setInterval(() => { if (awake()) updater.check() }, 60000)
 
@@ -117,6 +123,7 @@ async function wake() {
 }
 const watch = createWatch({ onWake: wake })
 setInterval(() => {
+  offlineNote()
   // Left open in view, now and then
   if (!watch.tick() && awake() && !quiz && show === place && Date.now() - checked > 300_000) { checked = Date.now(); sync.pull() }
 }, 5000)
@@ -128,10 +135,11 @@ async function openPlayer(id) {
   if (!sync.on) return say('Playing on another device is not switched on yet.')
   if (!id) return say('That does not look like a player ID.')
   if (id === device.id) return say('That game is already on this device.')
+  if (!navigator.onLine) return say('Opening that game needs a connection. Nothing has changed here.')
   say('Looking for that game...')
   const found = await sync.look(id)
   if (found.found === 'no') return say('There is no saved game with that ID.')
-  if (found.found !== 'yes') return say('Could not reach the saved games. Nothing has changed here. Try again in a bit.')
+  if (found.found !== 'yes') return say('Opening that game needs a connection. Nothing has changed here. Try again in a bit.')
   if (quiz) return
   other = { id, ...found }
   isBlank(state) && !broken ? useOther() : go(compare)
@@ -163,7 +171,8 @@ function readLink() {
   openPlayer(id)
 }
 addEventListener('hashchange', readLink)
-addEventListener('online', () => { updater.check(); sync.pull() })
+addEventListener('online', () => { updater.check(); sync.pull().then(offlineNote) })
+addEventListener('offline', offlineNote)
 
 // ---- Home, before and after the cat ----
 
@@ -914,3 +923,8 @@ if (sync.on && navigator.onLine) { // start from the newest game, without waitin
 if (show === place && !quiz) acts.home()
 readLink()
 updater.check()
+window.miaowtiplyStarted = true // see the check in index.html
+offline.start().then(kept => {
+  // Ask the browser not to clear the game away. Firefox would ask the player, so not there.
+  if (kept && !/Firefox/.test(navigator.userAgent)) navigator.storage?.persist?.().catch(() => {})
+})

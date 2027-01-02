@@ -1,0 +1,95 @@
+// Made by tools/stamp.mjs from worker/on.js. Opens the game without a connection.
+// It keeps one complete, checked set of files for each version, and never touches saved games.
+const VERSION = '3c52d4b4'
+const FILES = {
+ "js/app.js?v=3c52d4b4": "e4061d0add3bcf8390893e5bb16eacc1",
+ "js/art.js?v=3c52d4b4": "33cb36fba2a4bbf1a18ea1e706e4cb7c",
+ "js/awake.js?v=3c52d4b4": "f79f3afab561e143e2e5b845a73225ad",
+ "js/cat.js?v=3c52d4b4": "e351128aa5c24b13d2fe48a9e7d06b07",
+ "js/coats.js?v=3c52d4b4": "31fbe4abecd15a2b97b75aadc59ee3d6",
+ "js/config.js?v=3c52d4b4": "ad6db237786ef06d0a26826a5bfb6209",
+ "js/dots.js?v=3c52d4b4": "ba8a634cac6f04cab4f114a58c77e2a8",
+ "js/facts.js?v=3c52d4b4": "5f2bf9bd0ff312a73a8920e4a9694112",
+ "js/game.js?v=3c52d4b4": "22620ea481829ce641b928645217072e",
+ "js/learning.js?v=3c52d4b4": "7c5d89d4039036921fcaebd33fb037f7",
+ "js/offline.js?v=3c52d4b4": "0759e30e879210942cfa0ce294782178",
+ "js/progress.js?v=3c52d4b4": "e091c9e240f6f6469c0f6eb942479622",
+ "js/qr.js?v=3c52d4b4": "80777584a2e483cd20888b0d2cb67dd7",
+ "js/round.js?v=3c52d4b4": "a4ff805926e5ab2be83c2b812c304384",
+ "js/save.js?v=3c52d4b4": "bc7c9956ccf74e3dba9162363c575f7b",
+ "js/sync.js?v=3c52d4b4": "b7773fbce5254a181f9498a456cb1346",
+ "js/tracker.js?v=3c52d4b4": "8ffd94bd6499c8f2040cc57ff899995e",
+ "js/update.js?v=3c52d4b4": "1354c3753e9219d25b5669c0c79e7c94",
+ "css/style.css?v=3c52d4b4": "505defbf1a5d9b91fa27d7a7992ff17c",
+ "icon.svg?v=2": "273e8301ff945b4f5bebb7360a7ca0db",
+ "icons/touch-180.png?v=2": "54c05d9614c4af1bb8b94ee6169a8abe",
+ "manifest.webmanifest?v=2": "6f2a78f9aeca1d63521efb642970e781",
+ "icons/icon-192.png?v=2": "966579d027f75bc683ed679173cff90c",
+ "icons/icon-512.png?v=2": "b299d22cc130a00666c07c904569c9f3",
+ "icons/maskable-192.png?v=2": "60544529f382bdb28db0077654662746",
+ "icons/maskable-512.png?v=2": "43ef55cc3deb1f2fefa85956abce7ea5"
+} // address: fingerprint
+// The page itself, just as it was made: what the site sends can have things added on the way
+const PAGE = "<!DOCTYPE html>\n<html lang=\"en-GB\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<title>Miaowtiply</title>\n<meta name=\"description\" content=\"Practise times tables, get your home ready and look after a cat.\">\n<!-- The preview when the link is shared. Full addresses only. When the picture changes, raise its v. -->\n<meta property=\"og:type\" content=\"website\">\n<meta property=\"og:site_name\" content=\"Miaowtiply\">\n<meta property=\"og:title\" content=\"Miaowtiply\">\n<meta property=\"og:description\" content=\"Practise your times tables, earn coins and adopt a cat!\">\n<meta property=\"og:url\" content=\"https://bradi.sh/miaowtiply/\">\n<meta property=\"og:image\" content=\"https://bradi.sh/miaowtiply/icons/share.jpg?v=1\">\n<meta property=\"og:image:type\" content=\"image/jpeg\">\n<meta property=\"og:image:width\" content=\"1200\">\n<meta property=\"og:image:height\" content=\"630\">\n<meta property=\"og:image:alt\" content=\"A smiling woman holding a ginger kitten, next to a waving midnight blue cat\">\n<meta name=\"twitter:card\" content=\"summary_large_image\">\n<meta name=\"theme-color\" content=\"#2F2A4F\">\n<link rel=\"icon\" href=\"icon.svg?v=2\" type=\"image/svg+xml\">\n<link rel=\"apple-touch-icon\" href=\"icons/touch-180.png?v=2\">\n<link rel=\"manifest\" href=\"manifest.webmanifest?v=2\">\n<script>\n// If a copy kept for playing offline will not start, do without it. Saved games are not touched.\nif (navigator.serviceWorker && navigator.serviceWorker.controller) setTimeout(async function () {\n  if (window.miaowtiplyStarted || !navigator.onLine || sessionStorage.getItem('miaowtiply-rescued')) return\n  try {\n    if (!(await fetch(location.pathname, { cache: 'reload' })).ok) return\n    sessionStorage.setItem('miaowtiply-rescued', '1')\n    const reg = await navigator.serviceWorker.getRegistration('./')\n    if (reg) await reg.unregister()\n    for (const name of await caches.keys()) if (name.startsWith('miaowtiply-')) await caches.delete(name)\n    location.reload()\n  } catch (e) {}\n}, 15000)\n</script>\n<!-- stamp -->\n<link rel=\"stylesheet\" href=\"css/style.css?v=3c52d4b4\">\n<script type=\"importmap\">{\"imports\":{\"./js/app.js\":\"./js/app.js?v=3c52d4b4\",\"./js/art.js\":\"./js/art.js?v=3c52d4b4\",\"./js/awake.js\":\"./js/awake.js?v=3c52d4b4\",\"./js/cat.js\":\"./js/cat.js?v=3c52d4b4\",\"./js/coats.js\":\"./js/coats.js?v=3c52d4b4\",\"./js/config.js\":\"./js/config.js?v=3c52d4b4\",\"./js/dots.js\":\"./js/dots.js?v=3c52d4b4\",\"./js/facts.js\":\"./js/facts.js?v=3c52d4b4\",\"./js/game.js\":\"./js/game.js?v=3c52d4b4\",\"./js/learning.js\":\"./js/learning.js?v=3c52d4b4\",\"./js/offline.js\":\"./js/offline.js?v=3c52d4b4\",\"./js/progress.js\":\"./js/progress.js?v=3c52d4b4\",\"./js/qr.js\":\"./js/qr.js?v=3c52d4b4\",\"./js/round.js\":\"./js/round.js?v=3c52d4b4\",\"./js/save.js\":\"./js/save.js?v=3c52d4b4\",\"./js/sync.js\":\"./js/sync.js?v=3c52d4b4\",\"./js/tracker.js\":\"./js/tracker.js?v=3c52d4b4\",\"./js/update.js\":\"./js/update.js?v=3c52d4b4\"}}</script>\n<script type=\"module\" src=\"js/app.js?v=3c52d4b4\"></script>\n<!-- /stamp -->\n</head>\n<body>\n<main id=\"app\"></main>\n<div id=\"say\" role=\"status\" aria-live=\"polite\"></div>\n<noscript>This game needs JavaScript.</noscript>\n</body>\n</html>\n"
+
+const PRE = 'miaowtiply-', MINE = PRE + VERSION, HOME = new URL('./', self.location).href
+const at = path => new URL(path, HOME).href
+const ours = async () => (await caches.keys()).filter(name => name.startsWith(PRE))
+
+async function good(path, body) {
+  const sum = await crypto.subtle.digest('SHA-256', body)
+  return [...new Uint8Array(sum)].map(b => b.toString(16).padStart(2, '0')).join('').startsWith(FILES[path])
+}
+
+// Everything or nothing. What did arrive is kept, so the next try carries on from there.
+async function store() {
+  const cache = await caches.open(MINE), before = (await ours()).filter(name => name !== MINE)
+  await cache.put(HOME, new Response(PAGE, { headers: { 'content-type': 'text/html; charset=utf-8' } }))
+  await Promise.all(Object.keys(FILES).map(async path => {
+    const url = at(path), plain = url.split('?')[0]
+    if (await cache.match(url)) return
+    const keep = async r => {
+      if (!r?.ok) return false
+      const type = r.headers.get('content-type'), body = await r.arrayBuffer()
+      if (!await good(path, body)) return false
+      await cache.put(url, new Response(body, { headers: { 'content-type': type } }))
+      return true
+    }
+    // The same file in the version before, then the site, then past any old copy held on the way
+    for (const name of before) if (await keep(await (await caches.open(name)).match(plain, { ignoreSearch: true }))) return
+    if (await keep(await fetch(url, { cache: 'reload' }))) return
+    if (!await keep(await fetch(`${plain}?v=${VERSION}&t=${Date.now()}`, { cache: 'no-store' }))) throw new Error('Not stored: ' + path)
+  }))
+}
+
+self.addEventListener('install', e => e.waitUntil((async () => {
+  // An old copy of this script under a new address, or the other way round, must not count as that version
+  if (new URL(self.location).searchParams.get('v') !== VERSION) throw new Error('Not the version asked for')
+  await store()
+  // Pages already open have all their code, and keep it until they reload
+  await self.skipWaiting()
+})()))
+
+// A page of this version has started, so the older sets are finished with
+self.addEventListener('message', e => {
+  if (e.data === 'started ' + VERSION) e.waitUntil((async () => {
+    await store()
+    for (const name of await ours()) if (name !== MINE) await caches.delete(name)
+  })())
+})
+
+// Only the page and the files in the list. Everything else, such as version.json and online saving, is left alone.
+self.addEventListener('fetch', e => {
+  const { request } = e, url = new URL(request.url)
+  if (request.method !== 'GET' || !url.href.startsWith(HOME)) return
+  const name = url.pathname.slice(new URL(HOME).pathname.length)
+  const page = request.mode === 'navigate' && (name === '' || name === 'index.html')
+  if (!page && !(url.searchParams.has('v') && !url.searchParams.has('t') && Object.keys(FILES).some(f => f.split('?')[0] === name))) return
+  e.respondWith((async () => {
+    const kept = await (await caches.open(MINE)).match(page ? HOME : request.url)
+    if (kept) return kept
+    // A page of the version before, still loading
+    if (!page) for (const other of await ours()) { const r = await (await caches.open(other)).match(request.url); if (r) return r }
+    return fetch(request)
+  })().catch(() => fetch(request)))
+})

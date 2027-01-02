@@ -4,6 +4,7 @@ import { upgrade, isBlank, isOlder, SaveProblem } from './save.js'
 
 export function createSync({ api, device, getState, onFresh, onClash, onNewer, onJoined = () => {}, join = () => null, online = () => globalThis.navigator?.onLine !== false, problem = () => null, fetch = globalThis.fetch.bind(globalThis), wait = 8000 }) {
   let timer = null, busy = null, clash = null, misses = 0
+  let cutOff = false // the last try did not reach the server at all
   let unsure = false // the last look did not get through, so there may be something newer
 
   // A save that did not get through goes again by itself: in half a minute, then less and less often, up to an hour
@@ -15,12 +16,13 @@ export function createSync({ api, device, getState, onFresh, onClash, onNewer, o
 
   // The ID travels in a header, never in an address, so it stays out of web logs
   // A save carries on even if the page is put to sleep while sending it, unless it is over the browser's limit for that
-  const call = (method, id, data) => {
+  const call = async (method, id, data) => {
     const body = data && JSON.stringify(data)
-    return fetch(api + '/game', {
+    const reply = fetch(api + '/game', {
       method, headers: { 'x-player': id, ...(body && { 'content-type': 'application/json' }) },
       body, keepalive: !!body && body.length < 60_000, cache: 'no-store', signal: AbortSignal.timeout(10000)
     })
+    try { const r = await reply; cutOff = false; return r } catch (e) { cutOff = true; throw e }
   }
 
   // { found: 'yes', revision, state } or { found: 'no' | 'offline' | 'newer' }
@@ -119,6 +121,7 @@ export function createSync({ api, device, getState, onFresh, onClash, onNewer, o
     soon() { if (on && !timer) timer = setTimeout(() => { timer = null; queue(push) }, wait) },
     now: async () => { if (on) { clearTimeout(timer); timer = null; await queue(push) } },
     pull: async () => { if (on) await queue(pull) },
+    get cutOff() { return cutOff },
     get clash() { return clash },
     async settle(keep) { // 'mine' or 'theirs'
       const theirs = clash
