@@ -16,10 +16,10 @@ export function createWatch({ onWake, hidden = () => document.hidden, now = Date
   return { stir, tick: stir }
 }
 
-// What has been done here since the server last had this game. Rounds can be added to a newer game from another device,
+// What has been done here since the server last had this game. Rounds, and plays with a toy, can be added to a newer game from another device,
 // as they only ever add. Anything else, such as buying or caring, can't, and then the player has to choose.
 // Kept in memory only: after a reload, whatever is unsent counts as anything else.
-export function createUnsent({ acked, record, earn, finishRace }) {
+export function createUnsent({ acked, record, earn, finishRace, playWith }) {
   let rounds = [], adding = [], other = 0 // other: when something that is not a round was last saved
   const waiting = () => rounds.filter(r => r.saved > acked())
   return {
@@ -39,6 +39,7 @@ export function createUnsent({ acked, record, earn, finishRace }) {
         if (p.id) record(state, p.id, p)
         if (p.coins) earn(state, p.coins)
         if (p.ended) state.rounds++
+        if (p.toy) playWith(state, p.toy)
         if (p.raceMs) finishRace(state, p.raceMs)
       }
       return state

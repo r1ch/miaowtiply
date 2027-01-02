@@ -41,18 +41,19 @@ export const VISITOR = 'Jo'
 export const VISIT = { questions: 12, pass: 10 }
 
 // Food and litter come in bags. One use a day: a meal, or a top-up after scooping the tray.
-// One good round (150 coins) should always cover both small bags.
+// Two good rounds (300 coins) should always cover both small bags, and one round a day keeps a cat fed and clean: see test/upkeep.test.mjs.
 export const SUPPLIES = {
   maxBags: 3,  // of each kind
   firstBag: 4, // uses in the free bags that come with the first food and the litter tray
-  food: { name: 'Cat food', use: 'meal', bags: [{ id: 'small', price: 100, uses: 2 }, { id: 'big', price: 200, uses: 5 }] },
-  litter: { name: 'Cat litter', use: 'top-up', bags: [{ id: 'small', price: 50, uses: 2 }, { id: 'big', price: 125, uses: 6 }] }
+  food: { name: 'Cat food', use: 'meal', bags: [{ id: 'small', price: 200, uses: 2 }, { id: 'big', price: 450, uses: 5 }] },
+  litter: { name: 'Cat litter', use: 'top-up', bags: [{ id: 'small', price: 80, uses: 2 }, { id: 'big', price: 210, uses: 6 }] }
 }
-export const CLUMPS = { usual: 3, most: 5 } // to scoop each day; a missed day adds one, up to the most
+export const CLUMPS = 3 // to scoop each day, however many days were missed
 
 export const CARE = {
   vet: { price: 300, everyDays: 14, remindDays: 3 },
-  groom: { price: 200, shinyDays: 3 }
+  groom: { price: 200, shinyDays: 3 },
+  rope: { price: 600, everyDays: 60, remindDays: 7 } // for the scratching post. Counted in days of care, not calendar days.
 }
 
 export const EXTRAS = [
@@ -67,7 +68,18 @@ export const BOXES = [
   { id: 'dressingbox', name: 'Dressing-up box', price: 1500, opens: 'outfits', room: 'Dressing room' }
 ]
 // Names, slots and pictures are in coats.js and art.js, under the same ids. Ids are in saved games: never change one.
-export const TOY_PRICES = { cardboard: 200, mouse: 300, ball: 400, feather: 500, yarn: 700, bubbles: 900, laser: 1500, tunnel: 2500, fish: 4000 }
+export const TOY_PRICES = { cardboard: 200, mouse: 300, ball: 400, feather: 500, yarn: 700, bubbles: 900, laser: 1500, tunnel: 2500, fish: 4000, catnip: 800, daffodil: 1200, egg: 1800, duck: 1500, whirly: 2600, pool: 3600 }
+// The first day a toy is in the shop, by the device's own calendar. Before then it is not shown. Without a date it is always there.
+export const TOY_FROM = { catnip: '2027-02-01', daffodil: '2027-03-01', egg: '2027-03-15', whirly: '2027-04-01', duck: '2027-05-01', pool: '2027-06-01' }
+export const NEW_DAYS = 30 // how long it then says New!
+// Some toys run down by being played with, never by time passing. The rest are free for ever, so there is always something to play with.
+export const TOY_UPKEEP = {
+  bubbles: { price: 60, plays: 6, says: 'The bubbles have all been blown! They need more mix.', fix: 'More bubble mix' },
+  laser: { price: 80, plays: 8, says: 'The laser pointer is having a rest. It needs new batteries.', fix: 'New batteries' },
+  fish: { price: 80, plays: 8, says: 'The robot fish is fast asleep. It needs new batteries.', fix: 'New batteries' },
+  feather: { price: 50, plays: 8, says: 'The feather toy has been loved a lot. It needs some mending.', fix: 'Mend it' }
+}
+export const PLAY_MS = 5000 // a toy has to be out this long to count as played with
 export const OUTFIT_PRICES = {
   flower: 400, party: 500, beanie: 600, beret: 700, sunhat: 800, tophat: 1200, pirate: 1500, wizard: 2500, crown: 5000,
   glasses: 500, sunglasses: 900, hearts: 1200,

@@ -186,3 +186,5 @@ summary { cursor: pointer; padding: 10px 0; } table { border-collapse: collapse;
 .passport img { width: min(100%, 460px); border: 2px solid var(--line); border-radius: 10px; background: #fff; user-select: auto; -webkit-user-select: auto; -webkit-touch-callout: default; }
 @page { size: A4; margin: 0; }
 @media print { html, body, #app, .moment.passport { display: block; height: auto; margin: 0; padding: 0; overflow: visible; background: #fff; } body > :not(#app), .passport > :not(img) { display: none !important; } .passport img { display: block; width: 210mm; height: 296mm; max-width: none; border: 0; border-radius: 0; } }
+.mend { flex: none; background: #FFF0C9; border-radius: 16px; padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; } .mend > span { flex: 1 1 190px; } .mend .btn { flex: none; display: inline-flex; align-items: center; gap: 8px; }
+.pick small { display: block; color: var(--soft); font-size: 13px; } .new { font-style: normal; font-size: 13px; background: var(--go); color: #fff; border-radius: 99px; padding: 2px 8px; white-space: nowrap; }

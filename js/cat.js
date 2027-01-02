@@ -2,7 +2,7 @@
 // An animation only says which numbers to aim for, and springs carry every part there,
 // so ears flop and the tail follows through without being drawn frame by frame.
 import { COATS, TOYS, blossom, dressed, finish, mix } from './coats.js'
-import { FLAP, GLASS, INSIDE, TOY_ART, TOY_FRONT } from './art.js'
+import { FLAP, GLASS, INSIDE, TOY_ART, TOY_FRONT, TOY_WORN, FLUTTER } from './art.js'
 
 const { sin, cos, PI, max, min, abs, random } = Math
 const n = v => Math.round(v * 10) / 10
@@ -173,6 +173,10 @@ const ACTS = {
   // ---- Playing ----
   swat: { side: .55, base: 'side', len: .7, keys: [[0, { ly: .7, pupil: 1 }], [.5, { base: 'sit', happy: 1 }]], grip: t => t < .4 ? t * 16 : null },
   swipe: { base: 'reach', len: .9, keys: [[0, { sq: .86, ly: -1, gy: -1 }], [.18, { y: -52, sq: 1.1, plx: -30, ply: -196, prx: 30, pry: -196, pads: 1, ly: -1, gy: -1 }], [.6, { sq: .9 }]] },
+  splash: {
+    base: 'sit', len: 3.4, keys: [[0, { ly: .5, pupil: 1 }], [.3, { happy: 1, blush: 1 }], [2.9, { ly: 0 }]], fx: Array.from({ length: 9 }, (_, i) => [.35 + i * .28, 'splash']),
+    move: (t, p) => { if (t < .25 || t > 2.8) return; const s = sin(t * 11); p.plx = -50; p.prx = 50; p.ply = -44 - s * 30; p.pry = -44 + s * 30; p.bx += s * 4; p.hx += s * 6; p.hr += s * 6 }
+  },
   catch: { base: 'crouch', len: 1.5, keys: [[0, { sq: .86, ly: .8, happy: 1, blush: 1 }], [.25, { ly: .8, happy: 1, blush: 1, wag: 24 }]], fx: [[.2, 'star'], [.5, 'heart']], move: (t, p) => { p.hy += sin(t * 16) * 2; p.ta += sin(t * 16) * 8 } },
   puzzled: { base: 'crouch', len: 1.3, keys: [[0, { ly: 1, gy: 1, pupil: .3 }], [.45, { hr: 15, ly: .6, gy: .7, pupil: .8 }], [.95, { hr: -13, ly: .5 }]] },
   bunnykick: { base: 'flop', len: 3, keys: [[0, {}], [2.6, { base: 'sit', happy: 1, blush: 1 }]], fx: [[.6, 'heart'], [1.3, 'star'], [2, 'heart']], move: (t, p) => { if (t > .4 && t < 2.5) { p.pry += sin(t * 22) * 12; p.ply -= sin(t * 22) * 12; p.hr += sin(t * 9) * 5 } } },
@@ -282,6 +286,7 @@ const FX = {
   star: '<path d="M0-12l3.5 8.5 8.5 3.5-8.5 3.5L0 12l-3.5-8.5L-12 0l8.5-3.5z" fill="#FFD25E"/>',
   note: '<path d="M-3 7V-10l11-3V4" fill="none" stroke="#7C6BE0" stroke-width="3"/><g fill="#7C6BE0"><ellipse cx="-6" cy="7" rx="5" ry="4"/><ellipse cx="5" cy="4" rx="5" ry="4"/></g>',
   zed: '<path d="M-7-8H7L-7 8H7" fill="none" stroke="#6F7FC0" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
+  splash: '<path d="M0-14C12 1 9 12 0 12S-12 1 0-14Z" fill="#8FDCF7" stroke="#4FB0D8" stroke-width="1.5"/>',
   sand: '<circle r="5" fill="#EFE3C6" stroke="#B99F6B" stroke-width="2"/>',
   whiff: '<path d="M-3 14q-7-7 0-14t0-14M8 12q-6-6 0-12t0-12" fill="none" stroke="#8FAF4E" stroke-width="4" stroke-linecap="round"/>',
   crumb: '<circle r="3.5" fill="#9A6440"/>',
@@ -291,6 +296,7 @@ const FX = {
 const spread = v => (random() - .5) * v
 const MOTION = {
   crumb: () => [.7, spread(90), -60, 320], drop: () => [.7, spread(90), -60, 320],
+  splash: x => [1, Math.sign(x) * (20 + random() * 110), -210 - random() * 90, 420],
   sand: x => [1.2, Math.sign(x) * (30 + random() * 90), -190 - random() * 60, 320],
   zed: () => [2.6, 16 + spread(46), -26], kiss: () => [1.7, 70 + random() * 50, -60 - random() * 40],
   flake: () => [2.6, 0, 62, 0, 40], petal: () => [2.6, 0, 58, 0, 60], comet: () => [1.1, -130, 75], zap: () => [1, spread(30), 150], flutter: () => [2.4, spread(60), -62, 0, 90], bubble: () => [2.4, spread(40), -50, 0, 34],
@@ -628,8 +634,10 @@ export function liveCat(svg, options) {
         if (reach) { want[left ? 'plx' : 'prx'] = sx + dx / d * r; want[left ? 'ply' : 'pry'] = min(0, sy + dy / d * r + 10); want.pads = 1 }
       }
     } else if (game) {
-      if (!game.home) Object.assign(want, POSES[game.y < 400 ? 'sit' : 'crouch'])
-      want.lx = want.gx = clamp((game.x - here.x) / 120, -1, 1); want.ly = want.gy = clamp((game.y - here.y + 150 * here.scale) / 130, -1, 1); want.pupil = 1; want.wag = 20
+      const at = game.look ?? game // what there is to watch
+      if (!game.home) Object.assign(want, POSES[at.y < 400 ? 'sit' : 'crouch'])
+      want.lx = want.gx = clamp((at.x - here.x) / 120, -1, 1); want.ly = want.gy = clamp((at.y - here.y + 150 * here.scale) / 130, -1, 1); want.pupil = 1; want.wag = 20
+      if (inside === 'pool') want.happy = game.wait > 1 ? 1 : 0
     } else if (mouse && cfg.rest !== 'curl') {
       want.lx = want.gx = clamp((mouse.x - here.x) / 110, -1, 1); want.ly = want.gy = .4; want.pupil = 1; want.el = want.er = -8; want.ta -= 20; want.wag = 16
     } else if (look && cfg.rest !== 'curl') { want.lx = look.x * .75; want.ly = look.y * .7; want.gx = look.x; want.gy = look.y; want.pupil = .75 }
@@ -670,7 +678,7 @@ export function liveCat(svg, options) {
         trip.t = min(1, trip.t + dt / trip.time)
         const k = to.by === 'drop' ? trip.t ** 2 : trip.ease ? trip.ease(trip.t) : trip.t, x = here.x, y = here.y, at = a => from[a] + (to[a] - from[a]) * k
         if (to.by?.startsWith('flap')) through(to, from, k)
-        else { here.x = at('x'); here.scale = at('scale'); if (to.by === 'drop') goIn('cardboard') }
+        else { here.x = at('x'); here.scale = at('scale'); if (to.by === 'drop') goIn(game?.id) }
         if (!to.by?.startsWith('flap')) here.y = at('y') - (to.by === 'leap' ? 4 * k * (1 - k) * trip.high : 0)
         if (to.by === 'leap') { pos.air = k; turn = clamp(Math.atan2(here.y - y, abs(here.x - x) + 1) * 180 / PI, -50, 40) * trip.dir }
         else if (to.by === 'drop') pos.up = 1 - k
@@ -683,13 +691,14 @@ export function liveCat(svg, options) {
       if (names.length) go(pick(names))
     }
     if (game && drive(dt)) going = 1
-    const soon = min(1, dt * 14), squeezing = trip?.step.by?.startsWith('flap') || inside ? 1 : 0
+    const soon = min(1, dt * 14), squeezing = trip?.step.by?.startsWith('flap') || inside && inside !== 'pool' ? 1 : 0
     pos.tuck += (squeezing - pos.tuck) * min(1, dt * 7) // wings fold to fit
     pos.low += (low - pos.low) * soon; pos.going += (going - pos.going) * soon
     here.turn += ((trip || game?.run ? turn : act?.t < act?.side - .4 ? act.turn ?? 0 : 0) - here.turn) * min(1, dt * 10); pos.tilt = abs(here.turn)
     if (trip || game?.run) { /* busy */ } else if (act) {
       const was = act.t; if (!waiting()) act.t += dt
-      for (const [at, kind] of act.fx ?? []) if (was <= at && act.t > at) { if (kind === 'sand') { for (const side of [-1, 1]) puff(kind, side * (46 + random() * 18), -16); continue }
+      for (const [at, kind] of act.fx ?? []) if (was <= at && act.t > at) { if (kind === 'splash') { for (const side of [-1, 1]) { puff(kind, side * (44 + random() * 30), -44); puff(kind, side * (50 + random() * 40), -40) } continue }
+        if (kind === 'sand') { for (const side of [-1, 1]) puff(kind, side * (46 + random() * 18), -16); continue }
         if (kind === 'magic') {
           const m = coatOf(cfg.look).magic ?? 'star', above = MOTION[m] && !['bubble', 'flutter'].includes(m)
           puff(m, spread(260) + (m === 'comet' ? 70 : 0), above ? -290 + spread(50) : -40 - random() * 190); continue
@@ -840,26 +849,30 @@ export function liveCat(svg, options) {
     else if (then) play(then, true)
   }
 // Give it a toy by name, or take it away with false
-  function setToy(name) {
+  // worn: true for one that has run down, which the cat is puzzled by
+  function setToy(name, worn) {
     if (name === true) name = 'feather'
-    if (game) { if (calm && game.home) { here = { turn: 0, ...cfg.places?.rug ?? cfg.at }; place = 'rug'; pos.tuck = 0; Object.assign(pos, POSES.sit); draw(); stand() } game = null; goIn(''); if (trip?.boxed) { const down = { x: here.x, y: 536, scale: floorScale(522), by: 'leap' }, up = trip.step.by; trip = null; if (up) { trip = { steps: [down], left: 0, leaving: 9, to: down }; setOff() } } /* hops down */ behind.innerHTML = before_.innerHTML = ''; if (act?.name === 'peepbox') act = null } // no hiding without a box
+    if (game) { if (calm && game.home) { here = { turn: 0, ...cfg.places?.rug ?? cfg.at }; place = 'rug'; pos.tuck = 0; Object.assign(pos, POSES.sit); draw(); stand() } game = null; goIn(''); if (trip?.boxed) { const down = { x: here.x, y: 536, scale: floorScale(522), by: 'leap' }, up = trip.step.by; trip = null; if (up) { trip = { steps: [down], left: 0, leaving: 9, to: down }; setOff() } } /* hops down */ behind.innerHTML = before_.innerHTML = ''; if (act?.name === 'peepbox' || act?.name === 'splash') act = null } // no hiding without a box
     if (toy) { toy = null; $('[data-toy]').setAttribute('visibility', 'hidden') }
     down = null
     if (!TOYS[name]) return
     bat = null; act = null; queue = []; petting = 0
     if (place && place !== 'rug' && cfg.places?.rug && !trip) go('rug')
     else cfg.rest = 'sit'
-    if (name === 'feather') { if (!calm) { toy = { x: 60, y: -150, held: false }; $('[data-toy]').setAttribute('visibility', 'visible') } return }
-    const home = name === 'cardboard' || name === 'tunnel'
-    game = { id: name, home, x: home ? 400 : here.x < 400 ? 600 : 200, y: home ? 540 : 535, vx: 0, vy: 0, t: 0, wait: .8, spin: 0, trail: [], bubbles: [], score: 0 }
-    behind.innerHTML = name === 'laser' || name === 'bubbles' ? '' : `<g data-thing><ellipse rx="${{ cardboard: 100, tunnel: 168 }[name] ?? 30}" ry="8" fill="#2B2440" opacity=".16"/><g data-flip>${TOY_ART[name]}${TOY_FRONT[name] ?? ''}</g></g>`
-    before_.innerHTML = name === 'laser' ? '<g data-thing><circle r="20" fill="#FF4F6D" opacity=".25"/><circle r="9" fill="#FF4F6D"/><circle r="4" fill="#fff"/></g>'
-      : ''
+    worn = worn === true && !!TOY_WORN[name]
+    if (name === 'feather' && !worn) { if (!calm) { toy = { x: 60, y: -150, held: false }; $('[data-toy]').setAttribute('visibility', 'visible') } return }
+    const home = !worn && ['cardboard', 'tunnel', 'pool'].includes(name)
+    game = { id: name, home, worn, lean: 0, push: 0, turn: 0, pace: 1.6, x: home ? 400 : here.x < 400 ? 600 : 200, y: home ? 540 : 535, vx: 0, vy: 0, t: 0, wait: .8, spin: 0, trail: [], bubbles: [], score: 0 }
+    behind.innerHTML = !worn && (name === 'laser' || name === 'bubbles') ? '' : `<g data-thing><ellipse rx="${{ cardboard: 100, tunnel: 168, pool: 146 }[name] ?? 30}" ry="8" fill="#2B2440" opacity=".16"/><g data-flip>${worn ? TOY_WORN[name] : TOY_ART[name] + (TOY_FRONT[name] ?? '')}</g></g>`
+    before_.innerHTML = name === 'laser' && !worn ? '<g data-thing><circle r="20" fill="#FF4F6D" opacity=".25"/><circle r="9" fill="#FF4F6D"/><circle r="4" fill="#fff"/></g>'
+      : name === 'pool' ? `<g data-float><g transform="scale(.5)">${TOY_ART.duck}</g></g><g data-ripple fill="none" stroke="#fff" stroke-width="3" opacity="0"><ellipse rx="86" ry="9"/></g>`
+      : name === 'whirly' ? `<g data-fly><path data-wire fill="none" stroke="#8C86A8" stroke-width="3"/><g data-wing>${FLUTTER}</g></g>` : ''
+    if (name === 'whirly') Object.assign(game, calm ? { x: 262, y: 528, turn: 2.6 } : { x: 400, y: 528 })
     if (name === 'yarn') behind.insertAdjacentHTML('afterbegin', '<path data-thread fill="none" stroke="#B48CF0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>')
     showToy(0)
     if (calm) { game.still = true
-      if (home) { here = { turn: 0, x: name === 'tunnel' ? 690 : 400, y: name === 'tunnel' ? 522 : 536, scale: floorScale(522) }; if (name === 'cardboard') goIn(name) }
-      Object.assign(pos, still('sit', { happy: 1, blush: 1, tuck: inside ? 1 : 0, ...inside && { tl: .1 } })); draw(); stand()
+      if (home) { here = { turn: 0, x: name === 'tunnel' ? 690 : 400, y: name === 'tunnel' ? 522 : 536, scale: floorScale(522) }; if (name !== 'tunnel') goIn(name) }
+      Object.assign(pos, still('sit', { happy: 1, blush: 1, tuck: inside === 'cardboard' ? 1 : 0, ...inside === 'cardboard' && { tl: .1 } })); draw(); stand()
     }
   }
   const behind = $('[data-behind]'), before_ = $('[data-before]')
@@ -888,7 +901,9 @@ export function liveCat(svg, options) {
   function drive(dt) {
     const g = game; if (g.still) return false
     g.t += dt; g.wait -= dt
+    if (g.worn) return rundown(dt)
     if (g.home) return house(dt)
+    if (SPRINGY[g.id]) return SPRINGY[g.id](dt)
     if (g.id === 'bubbles') return bubbles(dt)
     const free = !act && !trip && g.wait < 0, pinned = act && g.caught
     if (g.id === 'ball' || g.id === 'yarn') {
@@ -926,6 +941,100 @@ export function liveCat(svg, options) {
     }
     return !!g.run && faced()
   }
+  // It goes to see, has a good look, gives it a pat and wonders what is the matter with it
+  function rundown(dt) {
+    const g = game
+    sway(dt, 90, 7)
+    if (g.held) { g.x += (g.held.x - g.x) * min(1, dt * 9); g.y += (clamp(g.held.y, 490, 560) - g.y) * min(1, dt * 9) }
+    if (act || trip || g.wait > 0) return false
+    if (!chase(g.x, g.y, dt, 104) && !g.run) {
+      g.wait = 1.2 + random() * 1.6; g.score++
+      if (g.score % 3 === 2) { g.push += swat() * 130 } else play(pick(['sniff', 'puzzled', 'tilt']), true)
+    }
+    return !!g.run && faced()
+  }
+  // Something that leans and rocks back: push sets it going
+  function sway(dt, stiff, soft) { const g = game; for (let i = 0; i < 2; i++) { g.push += (-stiff * g.lean - soft * g.push) * dt / 2; g.lean = clamp(g.lean + g.push * dt / 2, -62, 62) } }
+  // A pat with a paw, towards the toy. Which way it went: -1 or 1.
+  function swat() { const way = game.x < here.x ? -1 : 1; play('swat', true); act.dir = way; cfg.onact('bat'); return way }
+  const BIG = { daffodil: 1.4, egg: 1.4, duck: 1.3, whirly: 1.45 }
+  const SPRINGY = {
+    // hugged, kicked, and sent flying
+    catnip(dt) {
+      const g = game
+      if (g.held) { g.caught = false; g.vx = (g.held.x - g.x) / .12; g.x += (g.held.x - g.x) * min(1, dt * 14); g.y += (clamp(g.held.y, 490, 560) - g.y) * min(1, dt * 14) }
+      else if (!g.caught) { g.x += g.vx * dt; g.vx *= Math.exp(-dt * 2.4); if (g.x < 60 || g.x > 740) { g.x = clamp(g.x, 60, 740); g.vx *= -.6 } }
+      g.hop = max(0, (g.hop ?? 0) - dt)
+      if (act || trip) return false
+      if (g.caught) { g.caught = false; g.vx = (here.x < 400 ? 1 : -1) * (380 + random() * 200); g.hop = .5; g.wait = 1 }
+      if (g.wait > 0 || g.held) return false
+      if (!chase(g.x, g.y, dt, 62) && !g.run) { g.caught = true; g.vx = 0; g.x = here.x + 14 * here.scale; g.y = here.y + 6; play('bunnykick', true); cfg.onact('caught') }
+      return !!g.run && faced()
+    },
+    // boings back, and now and then bops the cat on the nose
+    daffodil(dt) {
+      const g = game
+      sway(dt, 120, 2.2); g.look = { x: g.x + g.lean * 1.6, y: g.y - 60 }
+      if (g.held) { g.push = clamp((g.held.x - g.x) * 5, -420, 420); g.held = null }
+      if (g.hit && act?.t > .28) { g.push += g.hit * 420; g.hit = 0 }
+      if (act || trip || g.wait > 0) return false
+      if (!chase(g.x, g.y, dt, 98) && !g.run) {
+        g.score++; g.wait = .5 + random()
+        if (g.score % 4 === 0) { g.push += (here.x < g.x ? -1 : 1) * 460; play('boop', true) } else g.hit = swat()
+      }
+      return !!g.run && faced()
+    },
+    // rocks when patted, and after three there is somebody inside
+    egg(dt) {
+      const g = game
+      sway(dt, 150, 3)
+      if (g.open > 0) { g.open -= dt; if (g.open <= 0) g.wait = 1.4 }
+      if (g.held) { g.push += 190; g.held = null; if (!(g.open > 0)) { g.score++; hatch() } }
+      if (g.hit && act?.t > .28) { g.push += g.hit * 260; g.hit = 0; g.score++; hatch() }
+      if (act || trip || g.wait > 0) return false
+      if (g.open > 0) { play(pick(['kiss', 'tilt', 'nuzzle']), true); g.wait = 1; return false }
+      if (!chase(g.x, g.y, dt, 90) && !g.run) { g.wait = .7 + random() * .6; g.hit = swat() }
+      return !!g.run && faced()
+    },
+    // waddles to and fro, with the cat following on behind
+    duck(dt) {
+      const g = game
+      g.turn += (g.fast ? 260 : 20) * g.pace * dt; g.pace += (1 - g.pace) * min(1, dt * .5)
+      if (g.held) { g.pace = 2.6; g.rest = 0; g.held = null }
+      g.goal ??= g.x < 400 ? 660 : 140
+      if ((g.rest = (g.rest ?? .6) - dt) > 0) g.fast = false
+      else {
+        const dx = g.goal - g.x, go = 88 * g.pace * dt
+        g.fast = true; g.way = Math.sign(dx); g.x += g.way * min(abs(dx), go); g.y += (530 - g.y) * min(1, dt)
+        if (abs(dx) < go) { g.goal = g.goal > 400 ? 120 + random() * 120 : 560 + random() * 120; g.rest = 2.6; g.tell = true }
+        else if (random() < dt * .12) { g.rest = 2.4; g.tell = true }
+      }
+      if (act || trip || g.wait > 0) return false
+      if (!g.fast && g.tell) { g.tell = false; play(pick(['kiss', 'tilt', 'hello', 'joy', 'nuzzle']), true); return false }
+      // keeps its distance, at the duck's own speed
+      const dx = clamp(g.x - g.way * 150, 110, 690) - here.x, dir = abs(dx) < 20 ? g.way : Math.sign(dx)
+      if (!g.fast || abs(dx) < 3) { g.run = null; return false }
+      g.run ??= { step: {}, ready: 0 }; g.run.dir = dir
+      if (!turning(dir)) return false
+      const go = Math.sign(dx) * min(abs(dx), clamp(abs(dx) * 2.4, 60, 260) * dt)
+      here.x += go; here.y += (g.y - 8 - here.y) * min(1, dt * 2); here.scale = floorScale(here.y); place = null
+      pos.stride += abs(go) / (88 * here.scale)
+      return true
+    },
+    // round and round on its wire, and the cat jumps for it as it comes past
+    whirly(dt) {
+      const g = game
+      g.turn += g.pace * dt; g.pace += (1.6 - g.pace) * min(1, dt * .45)
+      if (g.held) { g.pace = min(7, g.pace + 2.4); g.held = null }
+      g.look = { x: g.x + cos(g.turn) * 128, y: g.y - 268 + sin(g.turn) * 26 }
+      if (act?.name === 'swipe' && act.t > .2 && !g.hit && abs(g.look.x - here.x) < 80) { g.hit = true; g.pace = min(7, g.pace + 2.6); puff('star', (g.look.x - here.x) / here.scale, (g.look.y - here.y) / here.scale); cfg.onact('bat') }
+      if (act || trip || g.wait > 0) return false
+      const side = g.side ??= here.x < 400 ? -1 : 1
+      if (!chase(g.x + side * 122, 536, dt, 16) && !g.run && abs(g.look.x - here.x) < 64) { g.hit = false; g.score++; g.wait = 1 + random() * 1.4; if (g.score % 4 === 0) g.side = -side; play('swipe', true) }
+      return !!g.run && faced()
+    }
+  }
+  function hatch() { const g = game; if (g.score % 3) return; g.open = 5; puff('star', (g.x - here.x) / here.scale, (g.y - 90 - here.y) / here.scale); queue = []; play('eek', true); cfg.onact('hatch') }
   function bubbles(dt) {
     const g = game
     if ((g.more = (g.more ?? 0) - dt) < 0 && g.bubbles.length < 5) { g.more = 1.1; blow(here.x + spread(420), 470) }
@@ -946,16 +1055,17 @@ export function liveCat(svg, options) {
   // The cardboard box and the tunnel stay where they are, and the cat goes in
   function house(dt) {
     const g = game; if (act || trip) return false
-    if (g.id === 'cardboard') {
+    if (g.id !== 'tunnel') {
+      const wet = g.id === 'pool'
       if (!g.in) { // round to the side, up over the edge, and down in
         if (g.wait > 0) return false
-        const s = floorScale(522), drop = { x: 400, y: 536, scale: s, by: 'drop' }
+        const s = floorScale(522), drop = { x: 400, y: wet ? 530 : 536, scale: s, by: 'drop' }
         g.in = true; place = null
-        trip = { steps: [{ x: here.x > 400 ? 636 : 164, y: 556, scale: floorScale(556) }, { x: 400, y: 416, scale: s, by: 'leap' }, drop], left: 0, leaving: 9, to: drop, boxed: true, done: () => { if (game === g) { g.wait = .5; cfg.onact('inbox') } } }
+        trip = { steps: [{ x: here.x > 400 ? (wet ? 680 : 636) : wet ? 120 : 164, y: 556, scale: floorScale(556) }, { x: 400, y: wet ? 480 : 416, scale: s, by: 'leap' }, drop], left: 0, leaving: 9, to: drop, boxed: true, done: () => { if (game === g) { g.wait = wet ? .1 : .5; cfg.onact(wet ? 'pool' : 'inbox') } } }
         setOff()
         return false
       }
-      if (g.wait < 0) { g.wait = 3 + random() * 3; play('peepbox', true) }
+      if (g.wait < 0) { g.wait = 3 + random() * 3; play(wet ? pick(['splash', 'splash', 'splash', 'joy', 'wash']) : 'peepbox', true) }
       return false
     }
     // through the tunnel and out of the other end
@@ -981,12 +1091,42 @@ export function liveCat(svg, options) {
     for (const b of g.bubbles) { if (b.gone) b.el.remove(); else b.el.setAttribute('transform', `translate(${n(b.x)} ${n(b.y)})scale(${n(b.size * min(1, b.t * 3) * 100) / 100})`) }
     g.bubbles = g.bubbles.filter(b => !b.gone)
     if (!thing) return
-    if (!g.home && g.id !== 'laser' && !calm) { const layer = g.caught || g.y > here.y ? before_ : behind; if (thing.parentNode !== layer) layer.append(thing) }
-    const size = g.id === 'laser' ? 1 : g.home ? 1.2 : floorScale(g.y) * .85, hop = (g.hop > 0 ? sin(g.hop / .5 * PI) * 46 : 0) + (g.id === 'fish' && (g.fast || g.caught) ? abs(sin(g.t * 9)) * 18 : 0)
+    if (!g.home && (g.worn || g.id !== 'laser') && !calm) { const layer = g.caught || g.y > here.y ? before_ : behind; if (thing.parentNode !== layer) layer.append(thing) }
+    const size = g.id === 'laser' && !g.worn ? 1 : g.home ? 1.2 : floorScale(g.y) * .85 * (!g.worn && BIG[g.id] || 1), hop = (g.hop > 0 ? sin(g.hop / .5 * PI) * 46 : 0) + (g.id === 'fish' && (g.fast || g.caught) ? abs(sin(g.t * 9)) * 18 : 0)
     const wiggle = g.id === 'tunnel' && g.run && inside && abs(here.x - 400) < 150 ? sin(g.t * 16) * .02 : 0
     thing.setAttribute('transform', `translate(${n(g.x)} ${n(g.y)})scale(${n(size * 100) / 100} ${n((size + wiggle) * 100) / 100})`)
-    const flip = svg.querySelector('[data-flip]')
+    const flip = svg.querySelector('[data-flip]'), place = (q, t) => svg.querySelector(q)?.setAttribute('transform', t)
+    if (g.id === 'pool') {
+      const duck = svg.querySelector('[data-float]'), layer = inside ? before_ : behind
+      if (duck && duck.parentNode !== layer) layer.append(duck)
+      place('[data-float]', `translate(${n(292 + sin(g.t * .7) * 8)} ${n(500 + sin(g.t * 2.3) * 3)})rotate(${n(sin(g.t * 2.3) * 5)})`)
+      const ring = svg.querySelector('[data-ripple]'), k = g.t * .8 % 1
+      if (ring) { ring.setAttribute('transform', `translate(400 498)scale(${n((.85 + k * .55) * 100) / 100})`); ring.setAttribute('opacity', inside ? n((1 - k) * .8) : 0) }
+    }
     if (!flip || g.home) return
+    if (g.worn || g.id === 'daffodil' || g.id === 'egg') {
+      if (g.id === 'daffodil') place('[data-bend]', `rotate(${n(g.lean)} 0 -24)`)
+      else flip.setAttribute('transform', `rotate(${n(g.lean * (g.worn ? .5 : .6))})`)
+      if (g.id === 'egg') {
+        const up = clamp(min((5 - (g.open ?? 0)) * 5, (g.open ?? 0) * 3), 0, 1), cheep = up * (-26 - abs(sin(g.t * 7)) * 5)
+        svg.querySelector('[data-chick]').setAttribute('visibility', up > 0 ? 'visible' : 'hidden')
+        place('[data-chick]', `translate(0 ${n(cheep + (1 - up) * 8)})`); place('[data-lid]', `translate(0 ${n(cheep * 1.35)})rotate(${n(up * 9)})`)
+      }
+      return
+    }
+    if (g.id === 'whirly') {
+      const a = g.turn, x = g.x + cos(a) * 128, y = g.y - 268 + sin(a) * 26, top = [g.x, g.y - 140 * size], fly = svg.querySelector('[data-fly]'), layer = sin(a) > 0 ? before_ : behind
+      if (fly.parentNode !== layer) sin(a) > 0 ? layer.append(fly) : layer.prepend(fly)
+      svg.querySelector('[data-wire]').setAttribute('d', `M${n(top[0])} ${n(top[1])}Q${n((top[0] + x) / 2)} ${n(top[1] - 44)} ${n(x)} ${n(y)}`)
+      place('[data-wing]', `translate(${n(x)} ${n(y)})rotate(${n(-sin(a) * 12)})scale(${n((1.15 + sin(a) * .15) * 100) / 100})`)
+      place('[data-flap]', `scale(${n((.35 + abs(cos(g.t * 11)) * .65) * 100) / 100} 1)`)
+      return
+    }
+    if (g.id === 'duck') {
+      flip.setAttribute('transform', `scale(${g.way < 0 ? -1 : 1} 1)rotate(${n(g.fast ? sin(g.t * 9 * min(1.6, g.pace)) * 7 : 0)})translate(0 ${n(g.fast ? -abs(sin(g.t * 9 * min(1.6, g.pace))) * 4 : 0)})`)
+      place('[data-key]', `scale(${n(cos(g.turn * PI / 180) * 100) / 100} 1)`)
+      return
+    }
     const wobble = g.id === 'fish' ? sin(g.t * 9) * (g.fast || g.caught ? 16 : 3) : g.fast ? sin(g.t * 40) * 3 : 0
     flip.setAttribute('transform', `translate(0 ${n(-hop)})scale(${g.way < 0 ? -1 : 1} 1)rotate(${n(wobble)})`)
     const spin = flip.querySelector('[data-spin]')
@@ -1016,6 +1156,7 @@ export function liveCat(svg, options) {
     const coat = coatOf(cfg.look)
     if (name === 'magic' && !coat.magic) name = 'dance'
     if (pos.roll > 180) pos.roll -= 360
+    if (game) game.run = null // stops walking to do it
     act = { ...ACTS[name], name, t: 0 }; petting = 0; actorLayer.setAttribute('visibility', 'hidden')
     if (name === 'magic' && coat.show) Object.assign(act, { actor: coat.show, ...SHOWS[coat.show] })
     if (name === 'magic' && coat.wings) act.keys = act.keys.map(([t, k]) => t === .35 ? [t, { ...k, y: -76 }] : [t, k])
@@ -1032,8 +1173,10 @@ export function liveCat(svg, options) {
     const box = (down ??= { box: svg.getBoundingClientRect() }, where(e)), x = here.x + box[0] * here.scale, y = here.y + box[1] * here.scale, g = game
     if (g.still) return
     if (g.id === 'cardboard') { if (g.in && !act && !trip) { g.wait = 4; play('peepbox', true) } else g.wait = min(g.wait, 0) }
+    else if (g.id === 'pool') { if (start && inside && (!act || act.t > .8)) { g.wait = 3; play('splash', true) } else if (!g.in) g.wait = min(g.wait, 0) }
     else if (g.id === 'tunnel') g.wait = 0
-    else if (g.id === 'bubbles') { if (!start) return; const hit = g.bubbles.find(b => Math.hypot(b.x - x, b.y - y) < b.size * 10 + 14); if (hit) pop(hit); else for (const d of [-26, 4, 30]) blow(x + d, y + d * .4) }
+    else if (g.id === 'bubbles' && !g.worn) { if (!start) return; const hit = g.bubbles.find(b => Math.hypot(b.x - x, b.y - y) < b.size * 10 + 14); if (hit) pop(hit); else for (const d of [-26, 4, 30]) blow(x + d, y + d * .4) }
+    else if (['daffodil', 'egg', 'duck', 'whirly'].includes(g.id)) { if (start) g.held = { x, y } }
     else { if (start) area.setPointerCapture(e.pointerId); g.held = { x: clamp(x, 50, 750), y: clamp(y, 60, 575) } }
   }
   const on = {

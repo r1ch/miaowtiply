@@ -1,5 +1,5 @@
 // The screens. Rules live in game.js, round.js and learning.js.
-import { HOME_ITEMS, EXTRAS, CARE, BOXES, SUPPLIES, CLUMPS, CATS, NAME_IDEAS, NAME_LENGTH, VISIT, VISITOR, TABLES, LEARNED, ONLINE, OFFLINE } from './config.js'
+import { HOME_ITEMS, EXTRAS, CARE, BOXES, SUPPLIES, TOY_UPKEEP, PLAY_MS, CATS, NAME_IDEAS, NAME_LENGTH, VISIT, VISITOR, TABLES, LEARNED, ONLINE, OFFLINE } from './config.js'
 import * as G from './game.js'
 import { createRound } from './round.js'
 import { record, pickRound, pickVisit, isLearned } from './learning.js'
@@ -31,7 +31,7 @@ let offLap = false       // called down from a lap to play
 let hands = null         // 'feed' or 'litter' while doing that job by hand, in place of the panel
 
 const today = () => G.dayOf(new Date())
-const unsent = createUnsent({ acked: () => device.sync.acked ?? 0, record, earn: G.earn, finishRace: G.finishRace })
+const unsent = createUnsent({ acked: () => device.sync.acked ?? 0, record, earn: G.earn, finishRace: G.finishRace, playWith: G.playWith })
 // part: what was just done in a round, if that is all that changed
 function save(part) {
   if (broken) return
@@ -125,6 +125,7 @@ async function wake() {
 const watch = createWatch({ onWake: wake })
 setInterval(() => {
   offlineNote()
+  if (drawnOn !== today() && show === place && !quiz && !hands && !document.hidden && state.stage === 'care') place() // a new day: new jobs, and perhaps a new toy
   // Left open in view, now and then
   if (!watch.tick() && awake() && !quiz && show === place && Date.now() - checked > 300_000) { checked = Date.now(); sync.pull() }
 }, 5000)
@@ -179,19 +180,22 @@ addEventListener('offline', offlineNote)
 
 // ---- Home, before and after the cat ----
 
+let drawnOn = null // the day home was drawn for
 function place(justBought, pour) {
   const scroll = app.querySelector('.panel')?.scrollTop ?? 0
   const caring = state.stage === 'care', cat = state.cat
   const now = caring && G.catToday(state, today())
   const level = now ? now.level.id : null
   const lap = level === 'lap' && now.allDone && !now.hungry && !offLap
+  drawnOn = today()
+  const home = toyAtHome(), homeSpent = home && G.isSpent(state, home)
   app.innerHTML = `<div class="place ${folded() ? 'slim' : ''}">
     <header class="top"><h1>${caring ? esc(cat.name) : 'Miaowtiply'}</h1><span class="purse price">${coin}${num(state.coins)}</span>
       <button class="gear" data-act="gate" aria-label="Grown-ups"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></header>
     <div class="scene ${night ? 'night' : ''}">${room({
-      items: [...state.items, ...state.stage === 'home' ? [] : ['certificate'], ...toyAtHome() === 'feather' ? ['feather'] : []], justBought, done: now?.done, clumps: caring ? G.clumpsLeft(state, today()) : 0, pour, label: caring ? `Your home, with ${esc(cat.name)}` : 'Your home',
+      items: [...state.items, ...state.stage === 'home' ? [] : ['certificate'], ...toyAtHome() === 'feather' ? ['feather'] : []], justBought, done: now?.done, worn: G.ropeNow(state) === 'due' ? ['post'] : [], clumps: caring ? G.clumpsLeft(state, today()) : 0, pour, label: caring ? `Your home, with ${esc(cat.name)}` : 'Your home',
       cat: caring && { look: cat.look, level, lap, shiny: now.shiny }
-    })}${caring && roaming(level) && toyAtHome() ? `<button class="toy" data-act="toy" data-id="${toyAtHome()}" aria-label="${TOYS[toyAtHome()].name}">${toyPicture(toyAtHome())}</button>` : ''}</div>
+    })}${caring && roaming(level) && toyAtHome() ? `<button class="toy" data-act="toy" data-id="${toyAtHome()}" aria-label="${TOYS[toyAtHome()].name}">${toyPicture(home, homeSpent)}</button>` : ''}</div>
     <div class="panel">${caring ? (hands ? byHand() : carePanel(now)) : state.stage === 'choose' ? savingPanel() : homePanel()}</div></div>`
   app.querySelector('.panel').scrollTop = scroll
   const layer = app.querySelector('#cat')
@@ -230,9 +234,11 @@ const needs = box => `Get the ${box.name.toLowerCase()} to have more ${box.opens
 
 const shop = (list, first = '') => `<ul class="list">${first}${list.map(i => {
   const have = G.owns(state, i), cost = G.priceOf(state, i), box = G.boxFor(state, i), can = !box && state.coins >= cost, saving = state.goal?.id === i.id, page = i.big || i.kind
+  const spent = have && i.kind === 'toys' && G.isSpent(state, i.id)
+  if (spent) return `<li><button class="thing ${state.coins >= TOY_UPKEEP[i.id].price ? 'can' : ''}" data-act="top-up" data-id="${i.id}">${toyPicture(i.id, true)}<span>${i.name}<small>${TOY_UPKEEP[i.id].fix}</small></span>${price(TOY_UPKEEP[i.id].price)}</button></li>`
   const note = have ? { toys: 'Yours to play with', outfits: 'Yours to wear' }[i.kind] ?? 'In your home' : box ? needs(box) : can ? 'Tap to buy' : saving ? 'You are saving for this' : `${num(cost - state.coins)} more coins${page ? '. Tap to save up' : ''}`
   return `<li><button class="thing ${have ? 'have' : can ? 'can' : saving ? 'saving' : ''}" data-act="${page ? 'big' : 'buy'}" data-id="${i.id}" ${have ? 'disabled' : ''}>${icon(i)}
-    <span>${i.name}<small>${note}</small></span>${have ? '' : price(cost)}</button></li>`
+    <span>${i.name}${!have && G.isNew(i, today()) ? ' <i class="new">New!</i>' : ''}<small>${note}</small></span>${have ? '' : price(cost)}</button></li>`
 }).join('')}</ul>`
 
 // ---- Saving up, for a cat or a big thing ----
@@ -323,14 +329,14 @@ function ready(justBought) {
   wave()
 }
 
-const carePanel = now => `${jobsCard(now)}${tracker()}${plays()}${doors()}<div class="shop">${shelves(now)}</div>`
+const carePanel = now => `${jobsCard(now)}${toyAtHome() ? mend(toyAtHome()) : ''}${tracker()}${plays()}${doors()}<div class="shop">${shelves(now)}</div>`
 
 // Everything there is to do for the cat today. It shrinks to one cheerful line when it is all done.
 const water = '<svg viewBox="0 0 60 52" aria-hidden="true"><path d="M4 22h52l-7 24q-1 4-5 4H16q-4 0-5-4z" fill="#5E8FD0"/><ellipse cx="30" cy="22" rx="26" ry="9" fill="#3F6FB3"/><ellipse cx="30" cy="23" rx="21" ry="6" fill="#BFE3F7"/><path d="M30 1q7 8 7 12a7 7 0 0 1-14 0q0-4 7-12z" fill="#7CC4EC"/></svg>'
 const tick = '<svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#22795A"/><path d="M6.5 12.5l4 4 7-8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 const full = kind => bagPicture(kind, { of: 1, left: 1 })
 function jobsCard(now) {
-  const { jobs, left, low, vet, vetIn } = G.jobsToday(state, today()), name = esc(state.cat.name)
+  const { jobs, left, low, vet, vetIn, rope } = G.jobsToday(state, today()), name = esc(state.cat.name)
   const looks = {
     feed: () => [full('food'), 'Food', 'Fed', uses('food')],
     water: () => [water, 'Water', 'Fresh', 'Free'],
@@ -344,7 +350,9 @@ function jobsCard(now) {
   const soon = [
     ...low.map(kind => `<button data-act="cupboard" data-id="${kind}"><span>${SUPPLIES[kind].name} is running low: ${uses(kind)} left</span><b>Get more</b></button>`),
     ...vet === 'due' ? [`<button data-act="vet"><span>${name} is ready for a check-up at the vet</span><b>Go ${price(CARE.vet.price)}</b></button>`]
-      : vet ? [`<p>Vet check-up in ${vetIn} ${vetIn === 1 ? 'day' : 'days'}: ${CARE.vet.price} coins</p>`] : []
+      : vet ? [`<p>Vet check-up in ${vetIn} ${vetIn === 1 ? 'day' : 'days'}: ${CARE.vet.price} coins</p>`] : [],
+    ...rope === 'due' ? [`<button data-act="rope"><span>The scratching post would love some new rope</span><b>Go ${price(CARE.rope.price)}</b></button>`]
+      : rope ? [`<p>The scratching post will want new rope soon: ${CARE.rope.price} coins</p>`] : []
   ]
   const mood = now.hungry ? `${name} is so happy to see you! And ready for a meal.` : now.level.text.replace('{cat}', name)
   return `<section class="today ${left ? '' : 'finished'}" aria-label="Jobs for today">${left ? `<div><h2>Jobs for today</h2><p>${mood}</p></div><div class="jobs">${jobs.map(button).join('')}</div>` : `<p class="cheer">${tick}<b>All done! ${name} is happy and cosy.</b></p>`}
@@ -355,9 +363,8 @@ function jobsCard(now) {
 
 let tab = 'care'
 const TABS = { care: 'Care', toys: 'Toys', outfits: 'Outfits', big: 'Big goals' }
-const cheapest = (a, b) => a.price - b.price
 function shelves(now) {
-  const of = kind => G.CATALOGUE.filter(i => i.kind === kind).sort(cheapest), box = BOXES.find(b => b.opens === tab)
+  const of = kind => G.onShelf(state, kind, today()), box = BOXES.find(b => b.opens === tab)
   const first = box && !state.boxes.includes(box.id)
   const stock = tab === 'care' ? treats(now) : tab === 'big' ? shop([...of('boxes'), ...of('items')])
     : `${first ? `<p>Have any one of these. To have more, get the ${box.name.toLowerCase()}.</p>` : ''}${shop([...first ? of('boxes').filter(b => b.id === box.id) : [], ...of(tab)])}`
@@ -395,8 +402,31 @@ function roomFor(title, art, places, tray) {
 const choice = (act, id, on, picture, name) => `<button class="pick ${on ? 'on' : ''}" aria-pressed="${on}" data-act="${act}" data-id="${id}">${picture}<span>${name}</span></button>`
 const more = (id, empty) => `${empty ? `<p>Nothing here yet.</p>` : ''}<button class="btn plain" data-act="shop" data-id="${id}">${empty ? 'Go to the shop' : `Get more ${id}`}</button>`
 
-const toyTray = () => { const toys = known(state.toys, TOYS); return `<div class="picks">${toys.map(id => choice('toy', id, pet?.playing === id, toyPicture(id), TOYS[id].name)).join('')}</div>${more('toys', !toys.length)}` }
-const playing = () => roomFor('Play room', playRoom({ toys: known(state.toys, TOYS) }), playPlaces, toyTray)
+// A toy that has run down stays hers. The cat goes to see what is the matter with it, and it says what it needs.
+let out = null // the toy that was taken out last, and if it had run down: { id, spent }
+const spentToys = () => known(state.toys, TOYS).filter(id => G.isSpent(state, id))
+const mend = id => G.isSpent(state, id) && !(out?.id === id && !out.spent && pet?.playing === id) ? `<div class="mend"><span>${TOY_UPKEEP[id].says}</span><button class="btn" data-act="top-up" data-id="${id}">${TOY_UPKEEP[id].fix} ${price(TOY_UPKEEP[id].price)}</button></div>` : ''
+function playsNote(id, on) {
+  const n = G.playsLeft(state, id)
+  return n === null ? '' : `<small>${n ? `${n} ${n === 1 ? 'play' : 'plays'} left` : on && !out?.spent ? 'Last play' : TOY_UPKEEP[id].fix}</small>`
+}
+// Counted once it has been out for a little while, so a tap by mistake is free
+let playTimer
+function countPlay(id) {
+  const by = pet
+  clearTimeout(playTimer)
+  playTimer = setTimeout(() => {
+    if (!by || pet !== by || by.playing !== id || !G.playWith(state, id)) return
+    save({ toy: id })
+    if (show === playing && pet === by) redrawToys()
+  }, PLAY_MS)
+}
+function redrawToys() {
+  const panel = app.querySelector('.panel'), top = panel.scrollTop
+  panel.innerHTML = toyTray(); panel.scrollTop = top
+}
+const toyTray = () => { const toys = known(state.toys, TOYS), on = pet?.playing; return `${on ? mend(on) : ''}<div class="picks">${toys.map(id => choice('toy', id, on === id, toyPicture(id, G.isSpent(state, id) && !(on === id && !out?.spent)), TOYS[id].name + playsNote(id, on === id))).join('')}</div>${more('toys', !toys.length)}` }
+const playing = () => { out = null; roomFor('Play room', playRoom({ toys: known(state.toys, TOYS), worn: spentToys() }), playPlaces, toyTray) }
 
 function rail() {
   const own = known(state.outfits, OUTFITS), slots = ['hat', 'face', 'neck', 'body']
@@ -434,7 +464,7 @@ function byHand() {
 }
 const redraw = () => { app.querySelector('.panel').innerHTML = byHand() }
 
-const SAYS = { stroke: level => PET[level], boop: () => 'Boop!', tummy: () => '{cat} loves a tummy rub.', knead: () => 'Purrrrrr.', meow: () => 'Miaow!', wake: () => 'Hello, {cat}!', megasneeze: () => 'Aaa... aaa... TISHOO!', eek: () => 'Eek! Who touched that tail?', melt: () => '{cat} has melted.', mouse: () => 'Squeak!', bow: () => 'Ta-da!', magic: () => 'Magic!', caught: () => 'Got it!', inbox: () => 'If it fits, {cat} sits.', tunnel: () => 'Whoosh!', tangled: () => 'Oops! All tangled up.', kiss: () => 'Mwah!' }
+const SAYS = { stroke: level => PET[level], boop: () => 'Boop!', tummy: () => '{cat} loves a tummy rub.', knead: () => 'Purrrrrr.', meow: () => 'Miaow!', wake: () => 'Hello, {cat}!', megasneeze: () => 'Aaa... aaa... TISHOO!', eek: () => 'Eek! Who touched that tail?', melt: () => '{cat} has melted.', mouse: () => 'Squeak!', bow: () => 'Ta-da!', magic: () => 'Magic!', caught: () => 'Got it!', pool: () => 'Splish, splash!', hatch: () => 'Cheep! Somebody is in there!', inbox: () => 'If it fits, {cat} sits.', tunnel: () => 'Whoosh!', tangled: () => 'Oops! All tangled up.', kiss: () => 'Mwah!' }
 const PET = { peeking: '{cat} sniffs your hand.', out: '{cat} rubs against your leg.', purring: 'Purrrrrr.', lap: 'Purrrrrr. {cat} is very happy.' }
 
 // ---- Questions ----
@@ -800,7 +830,7 @@ const acts = {
   hands: id => {
     hands = id; redraw()
     app.querySelector('.panel').scrollTop = 0
-    if (id === 'litter') pet?.go(G.clumpsLeft(state, today()) > CLUMPS.usual ? 'tray' : 'rug', G.clumpsLeft(state, today()) > CLUMPS.usual ? undefined : 'sniff')
+    if (id === 'litter') pet?.go('rug', 'sniff')
   },
   'put-down': () => { hands = null; place() },
   scoop: () => {
@@ -842,11 +872,21 @@ const acts = {
   toy: id => {
     if (!pet) return
     if (show === place && !offLap && G.trustLevel(state.cat).id === 'lap') { offLap = true; place() }
-    const stop = pet.playing === id
-    pet.toy(stop ? false : id)
-    app.querySelectorAll('.pick').forEach(b => { const on = !stop && b.dataset.id === id; b.classList.toggle('on', on); b.ariaPressed = on })
-    say(stop ? `${state.cat.name} had a lovely time.` : matchMedia('(prefers-reduced-motion: reduce)').matches ? 'Toys keep still, because this device is set to reduce motion.' : `${TOYS[id].hint}!`.replace('!!', '!'))
+    const stop = pet.playing === id, spent = G.isSpent(state, id)
+    out = stop ? null : { id, spent }
+    pet.toy(stop ? false : id, spent)
+    if (stop || spent) clearTimeout(playTimer); else countPlay(id)
+    if (show === playing) redrawToys()
+    say(stop ? `${state.cat.name} had a lovely time.` : spent ? TOY_UPKEEP[id].says : matchMedia('(prefers-reduced-motion: reduce)').matches ? 'Toys keep still, because this device is set to reduce motion.' : `${TOYS[id].hint}!`.replace('!!', '!'))
   },
+  'top-up': id => {
+    if (!G.topUp(state, id)) return say(`${num(TOY_UPKEEP[id].price - state.coins)} more coins to go. There are always free toys to play with!`)
+    save()
+    out = { id, spent: false }
+    if (show === playing) { pet.toy(id); countPlay(id); redrawToys() } else place()
+    say(`${TOYS[id].name}: all ready to play again!`)
+  },
+  rope: () => { if (!G.newRope(state)) return say(`You need ${num(CARE.rope.price - state.coins)} more coins. There is no rush.`); save(); place(); pet?.go('post'); say('Lovely new rope, just right for scratching!') },
   wear: id => {
     if (!G.wear(state, id || null)) return
     save()

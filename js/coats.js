@@ -132,5 +132,9 @@ export function dressed(wear) {
 export const TOYS = {
   cardboard: { name: 'Cardboard box', hint: 'Tap the box!' }, mouse: { name: 'Toy mouse', hint: 'Drag the mouse about' }, ball: { name: 'Jingle ball', hint: 'Roll the ball with your finger' },
   feather: { name: 'Feather toy', hint: 'Drag the feather about' }, yarn: { name: 'Ball of wool', hint: 'Roll the wool with your finger' }, bubbles: { name: 'Bubbles', hint: 'Tap to blow bubbles' },
-  laser: { name: 'Laser pointer', hint: 'Point with your finger' }, tunnel: { name: 'Tunnel', hint: 'Tap the tunnel' }, fish: { name: 'Robot fish', hint: 'Tap the fish to wake it up' }
+  laser: { name: 'Laser pointer', hint: 'Point with your finger' }, tunnel: { name: 'Tunnel', hint: 'Tap the tunnel' }, fish: { name: 'Robot fish', hint: 'Tap the fish to wake it up' },
+  catnip: { name: 'Catnip heart', hint: 'Slide the heart about' }, daffodil: { name: 'Springy daffodil', hint: 'Tap the flower to make it boing' }, egg: { name: 'Surprise egg', hint: 'Tap the egg' },
+  duck: { name: 'Clockwork duck', hint: 'Tap the duck to wind it up' }, whirly: { name: 'Whirling butterfly', hint: 'Tap to make it whirl' }, pool: { name: 'Paddling pool', hint: 'Tap to splash' }
 }
+// Toys and things that can wear out, each with a picture for it: toyPicture(id, true), or itemIcon for the post
+export const WEARS = ['bubbles', 'laser', 'fish', 'feather', 'post']

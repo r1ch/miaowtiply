@@ -1,5 +1,5 @@
 // The rules of the home, the visit and the cat. Each action changes the state and says if it worked.
-import { HOME_ITEMS, VISIT, CARE, SUPPLIES, CLUMPS, EXTRAS, BOXES, TOY_PRICES, OUTFIT_PRICES, ARRIVING, TRUST, TABLES, CATS, NAME_LENGTH } from './config.js'
+import { HOME_ITEMS, VISIT, CARE, SUPPLIES, CLUMPS, EXTRAS, BOXES, TOY_PRICES, TOY_FROM, TOY_UPKEEP, NEW_DAYS, OUTFIT_PRICES, ARRIVING, TRUST, TABLES, CATS, NAME_LENGTH } from './config.js'
 import { OUTFITS, TOYS, festive } from './coats.js'
 
 export const newGame = () => ({
@@ -44,9 +44,30 @@ export function earn(state, coins) {
 const priced = (kind, prices, names) => Object.entries(prices).map(([id, price]) => ({ id, kind, price, name: names[id]?.name ?? id }))
 export const CATALOGUE = [
   ...EXTRAS.map(i => ({ ...i, kind: 'items' })), ...BOXES.map(i => ({ ...i, kind: 'boxes' })),
-  ...priced('toys', TOY_PRICES, TOYS), ...priced('outfits', OUTFIT_PRICES, OUTFITS)
+  ...priced('toys', TOY_PRICES, TOYS).map(t => ({ ...t, from: TOY_FROM[t.id] })), ...priced('outfits', OUTFIT_PRICES, OUTFITS)
 ]
 export const owns = (state, item) => state[item.kind ?? 'items'].includes(item.id)
+
+// What the shop shows of one kind, cheapest first. A toy with a date stays out of sight until then.
+export const onShelf = (state, kind, today) => CATALOGUE.filter(i => i.kind === kind && (!i.from || i.from <= today || owns(state, i))).sort((a, b) => a.price - b.price)
+export const isNew = (item, today) => !!item.from && item.from <= today && daysBetween(item.from, today) < NEW_DAYS
+
+// ---- Toys that run down. state.used counts plays since each was last topped up. Missing means none, so a toy always starts full. ----
+
+// Plays left, or null for a toy that never runs down
+export const playsLeft = (state, id) => TOY_UPKEEP[id] ? Math.max(0, TOY_UPKEEP[id].plays - (state.used?.[id] ?? 0)) : null
+export const isSpent = (state, id) => state.toys.includes(id) && playsLeft(state, id) === 0
+
+export function playWith(state, id) {
+  if (!state.toys.includes(id) || !playsLeft(state, id)) return false
+  state.used = { ...state.used, [id]: (state.used?.[id] ?? 0) + 1 }
+  return true
+}
+export function topUp(state, id) {
+  if (!isSpent(state, id) || !pay(state, TOY_UPKEEP[id].price)) return false
+  state.used = { ...state.used, [id]: 0 }
+  return true
+}
 
 // The box needed before another toy or piece of outfit can be bought, or null
 export function boxFor(state, item) {
@@ -172,7 +193,7 @@ export function jobsToday(state, today) {
     const kind = NEEDS[id], first = id === 'litter' ? scoops : 0
     return { id, done: now.done[id], scoops: first, out: kind && !now.done[id] && !first && !usesLeft(state, kind) ? kind : null }
   })
-  return { jobs, left: jobs.filter(j => !j.done).length, low: Object.values(NEEDS).filter(kind => runningOut(state, kind, today) && !jobs.some(j => j.out === kind)), vet: now.vet, vetIn: now.vetIn }
+  return { jobs, left: jobs.filter(j => !j.done).length, low: Object.values(NEEDS).filter(kind => runningOut(state, kind, today) && !jobs.some(j => j.out === kind)), vet: now.vet, vetIn: now.vetIn, rope: ropeNow(state) }
 }
 
 // ---- The litter tray: scoop every clump, which is free, then top it up ----
@@ -181,8 +202,7 @@ export function clumpsLeft(state, today) {
   const { cat } = state
   if (cat.cleaned === today) return 0
   if (cat.scoop?.day === today) return cat.scoop.left
-  const missed = Math.max(0, daysBetween(cat.cleaned ?? cat.adopted, today) - 1)
-  return Math.min(CLUMPS.most, CLUMPS.usual + missed)
+  return CLUMPS
 }
 
 export function scoop(state, today) {
@@ -211,6 +231,18 @@ export function vet(state, today) {
   const { cat } = state
   if (!cat || daysBetween(today, cat.vetDue) > 0 || !pay(state, CARE.vet.price)) return false
   cat.vetDue = addDays(today, CARE.vet.everyDays) // from today: late visits never pile up
+  return true
+}
+
+// New rope for the scratching post. cat.rope is the trust (so, days of care) when it last had some.
+// null, 'soon' or 'due'. Left undone it only looks worn.
+export function ropeNow({ cat }) {
+  const days = cat ? cat.trust - (cat.rope ?? 0) : 0, { everyDays, remindDays } = CARE.rope
+  return days >= everyDays ? 'due' : days >= everyDays - remindDays ? 'soon' : null
+}
+export function newRope(state) {
+  if (ropeNow(state) !== 'due' || !pay(state, CARE.rope.price)) return false
+  state.cat.rope = state.cat.trust
   return true
 }
 
