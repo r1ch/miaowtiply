@@ -27,6 +27,7 @@ A question counts as **learned** when it is right first time in under 3 seconds 
 | `js/save.js`, `js/sync.js` | Saving on the device, and online |
 | `js/update.js` | Moving to a new version |
 | `js/offline.js`, `worker/` | Opening without a connection |
+| `js/errors.js`, `js/scrub.js` | Reporting errors, with nothing personal in them |
 | `js/progress.js` | The grown-ups' progress maps |
 | `js/art.js`, `js/app.js` | Artwork and screens |
 | `js/qr.js` | QR codes |
@@ -76,4 +77,10 @@ With an API address in `js/config.js`, games are also saved online and can be op
 
 Playing never waits for it. Without an address, or offline, games stay on the device and are sent later.
 
-To deploy it, remove it or list the players, see [aws/README.md](aws/README.md).
+## When something breaks
+
+An error on any device is reported, and nothing is shown to the player. A report holds the game version, the error and where in the code it happened, the screen, the kind of browser and device, and whether it was online. It never holds a player ID, a name, an answer, a saved game or a full address: `js/scrub.js` takes those out on the device, and the server does it again. Each error goes once a session, 5 a day for each device at most, and reports are deleted after 30 days. To see them:
+
+    ./aws/errors.sh --profile PROFILE
+
+To deploy the server, remove it or list the players, see [aws/README.md](aws/README.md).

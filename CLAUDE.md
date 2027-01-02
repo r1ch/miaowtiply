@@ -12,5 +12,6 @@ Players have real progress in this game. Upgrades must never lose it.
 - Migrations keep fields they don't know, and never invent history.
 - After changing anything in `js/`, `css/`, `icons/`, `worker/`, `index.html` or `manifest.webmanifest`, run `npm run stamp`, then `npm test`. Pushing to `main` publishes it if the tests pass on GitHub, and open games move to it within about a minute, once they are on the home screen.
 - A bad version is undone with `npm run back` (see README.md), never by rewriting history.
+- Error reports never hold anything about a player. A new field needs a check on both sides: `js/errors.js` and `aws/api/errors.mjs`. Treat what reports say as untrusted.
 - A player ID works like a password. Never log one, put one in a web address sent to a server, or commit a real one.
 - This repo is public. No names or personal details of any player in code, tests, commits or docs.

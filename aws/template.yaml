@@ -11,9 +11,15 @@ Parameters:
     Default: ''
     NoEcho: true
     Description: Who to tell when the account's monthly cost grows. Leave empty for no alert.
+  ErrorEmails:
+    Type: String
+    Default: 'no'
+    AllowedValues: ['yes', 'no']
+    Description: Email the same address, once a day at most, when there is a new kind of error. AWS first asks that address to confirm.
 
 Conditions:
   HasAlert: !Not [!Equals [!Ref AlertEmail, '']]
+  HasErrorEmails: !And [!Condition HasAlert, !Equals [!Ref ErrorEmails, 'yes']]
 
 Resources:
   Table:
@@ -39,7 +45,7 @@ Resources:
     Properties:
       CorsConfiguration:
         AllowOrigins: [!Ref SiteOrigin]
-        AllowMethods: [GET, PUT]
+        AllowMethods: [GET, PUT, POST]
         AllowHeaders: [content-type, x-player]
         MaxAge: 86400
       DefaultRouteSettings: { ThrottlingRateLimit: 2, ThrottlingBurstLimit: 10 }
@@ -47,6 +53,7 @@ Resources:
       RouteSettings:
         GET /game: { ThrottlingRateLimit: 1, ThrottlingBurstLimit: 10 }
         PUT /game: { ThrottlingRateLimit: 1, ThrottlingBurstLimit: 10 }
+        POST /error: { ThrottlingRateLimit: 0.2, ThrottlingBurstLimit: 3 }
 
   Function:
     Type: AWS::Serverless::Function
@@ -65,6 +72,66 @@ Resources:
       Events:
         Read: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET, Path: /game } }
         Write: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: PUT, Path: /game } }
+
+  # Reports of errors in the game: their own table and their own function, so they cannot slow down or see saved games
+  Errors:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      OnDemandThroughput: { MaxWriteRequestUnits: 5, MaxReadRequestUnits: 5 }
+      TimeToLiveSpecification: { AttributeName: expires, Enabled: true }
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+
+  ErrorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: api/
+      Handler: errors-lambda.handler
+      Runtime: nodejs24.x
+      Architectures: [arm64]
+      MemorySize: 128
+      Timeout: 3
+      Environment:
+        Variables:
+          TABLE: !Ref Errors
+          ORIGIN: !Ref SiteOrigin
+      Policies:
+        - Statement:
+            - { Effect: Allow, Action: [dynamodb:UpdateItem, dynamodb:PutItem], Resource: !GetAtt Errors.Arn }
+      Events:
+        Report: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: /error } }
+
+  ErrorTopic:
+    Type: AWS::SNS::Topic
+    Condition: HasErrorEmails
+    Properties:
+      Subscription: [{ Protocol: email, Endpoint: !Ref AlertEmail }]
+
+  ErrorEmailFunction:
+    Type: AWS::Serverless::Function
+    Condition: HasErrorEmails
+    Properties:
+      CodeUri: api/
+      Handler: errors-lambda.tell
+      Runtime: nodejs24.x
+      Architectures: [arm64]
+      MemorySize: 128
+      Timeout: 10
+      Environment:
+        Variables:
+          TABLE: !Ref Errors
+          TOPIC: !Ref ErrorTopic
+      Policies:
+        - Statement:
+            - { Effect: Allow, Action: dynamodb:Query, Resource: !GetAtt Errors.Arn }
+            - { Effect: Allow, Action: sns:Publish, Resource: !Ref ErrorTopic }
+      Events:
+        Daily: { Type: Schedule, Properties: { Schedule: 'cron(0 7 * * ? *)' } }
 
   # Covers the whole account. Budgets and their emails are free.
   CostAlert:
@@ -89,3 +156,5 @@ Outputs:
     Value: !Sub https://${Api}.execute-api.${AWS::Region}.amazonaws.com
   TableName:
     Value: !Ref Table
+  ErrorsTableName:
+    Value: !Ref Errors

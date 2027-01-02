@@ -36,7 +36,7 @@ function save(part) {
   if (broken) return
   try {
     if (!device.save(state)) { catchUp(); return say('Your game was open in another window too. This one has caught up.') }
-  } catch { return say('This device could not save. Ask a grown-up to check its storage.') }
+  } catch (e) { window.reportError?.(new Error('Could not save: ' + e.message)); return say('This device could not save. Ask a grown-up to check its storage.') }
   part ? unsent.round(part, state.saved) : unsent.other(state.saved)
   sync.soon()
 }
@@ -59,7 +59,7 @@ function say(text, fromVisitor) {
 
 function openGame() {
   broken = null
-  try { state = device.load() } catch (e) { broken = e.kind ?? 'unreadable'; console.error(e) }
+  try { state = device.load() } catch (e) { broken = e.kind ?? 'unreadable'; console.error(e); if (broken !== 'newer') window.reportError?.(new Error('A saved game would not open: ' + e.message)) }
   device.sync.dirty ? unsent.other(state.saved ?? 0) : unsent.none()
 }
 
@@ -915,6 +915,8 @@ document.addEventListener('visibilitychange', () => {
   if (!watch.stir()) sync.pull()
 })
 
+// For error reports: which screen, and the names to take out. See errors.js
+window.miaowtiplyNow = () => ({ screen: show.name || 'other', hide: [state?.cat?.name, picked?.name, sync.clash?.state?.cat?.name, other?.state?.cat?.name, device.id] })
 openGame()
 if (sync.on && navigator.onLine) { // start from the newest game, without waiting long for it
   app.innerHTML = '<div class="moment"><h1>Miaowtiply</h1></div>'

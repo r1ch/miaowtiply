@@ -35,10 +35,17 @@ async function store() {
   }))
 }
 
+// Errors here go to an open page, which reports them: see js/errors.js
+async function tell(e) {
+  for (const page of await self.clients.matchAll({ includeUncontrolled: true })) page.postMessage({ miaowtiplyError: { message: String(e?.message ?? e).slice(0, 300), stack: String(e?.stack ?? '').slice(0, 1500) } })
+}
+self.addEventListener('error', e => tell(e.error ?? e))
+self.addEventListener('unhandledrejection', e => tell(e.reason))
+
 self.addEventListener('install', e => e.waitUntil((async () => {
   // An old copy of this script under a new address, or the other way round, must not count as that version
   if (new URL(self.location).searchParams.get('v') !== VERSION) throw new Error('Not the version asked for')
-  await store()
+  try { await store() } catch (e) { if (!(e instanceof TypeError)) await tell(e); throw e } // a TypeError is only the connection
   // Pages already open have all their code, and keep it until they reload
   await self.skipWaiting()
 })()))

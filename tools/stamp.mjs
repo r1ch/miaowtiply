@@ -31,6 +31,7 @@ export function stamped(offline = OFFLINE) {
   const html = page.replace(MARKED, () => `<!-- stamp -->
 <link rel="stylesheet" href="css/style.css?v=${v}">
 <script type="importmap">${JSON.stringify({ imports })}</script>
+<script type="module" src="js/errors.js?v=${v}"></script>
 <script type="module" src="js/app.js?v=${v}"></script>
 <!-- /stamp -->`)
   const list = Object.fromEntries([...files.map(f => `${f}?v=${v}`), ...extras()]

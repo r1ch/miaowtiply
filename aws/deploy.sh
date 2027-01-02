@@ -5,14 +5,16 @@ cd "$(dirname "$0")"
 
 REGION=eu-west-1 STACK=Miaowtiply
 ACCOUNT_CHECK=YouStillGoToBlueCoatStack # a stack only the right account has
-PROFILE='' BUCKET='' UPDATE=no
+PROFILE='' BUCKET='' UPDATE=no PREVIEW='' EMAILS=''
 
-usage() { echo "Usage: ./deploy.sh --profile NAME --bucket NAME [--update]"; exit 2; }
+usage() { echo "Usage: ./deploy.sh --profile NAME --bucket NAME [--update] [--preview] [--error-emails yes|no]"; exit 2; }
 while [ $# -gt 0 ]; do
   case $1 in
     --profile) PROFILE=${2:-}; shift 2 || usage ;;
     --bucket) BUCKET=${2:-}; shift 2 || usage ;;
     --update) UPDATE=yes; shift ;;
+    --preview) PREVIEW=--no-execute-changeset; shift ;; # says what would change, and stops
+    --error-emails) EMAILS=${2:-}; shift 2 || usage ;;
     *) usage ;;
   esac
 done
@@ -41,13 +43,21 @@ else echo "Server tests skipped: they need Node 20 or later."; fi
 
 # Who gets the cost alerts: one address in a file that git ignores. Without the file, whatever was set before stays.
 ALERT=()
-[ -s alert-email.local ] && ALERT=(--parameter-overrides "AlertEmail=$(tr -d '[:space:]' < alert-email.local)")
+[ -s alert-email.local ] && ALERT+=("AlertEmail=$(tr -d '[:space:]' < alert-email.local)")
+[ -n "$EMAILS" ] && ALERT+=("ErrorEmails=$EMAILS")
+[ ${#ALERT[@]} -gt 0 ] && ALERT=(--parameter-overrides "${ALERT[@]}")
 
 trap 'rm -f packaged.yaml' EXIT
 { cf validate-template --template-body file://template.yaml >/dev/null
   cf package --template-file template.yaml --s3-bucket "$BUCKET" --s3-prefix miaowtiply --output-template-file packaged.yaml >/dev/null
-  cf deploy --template-file packaged.yaml --stack-name "$STACK" --capabilities CAPABILITY_IAM --no-fail-on-empty-changeset ${ALERT[@]+"${ALERT[@]}"}
+  cf deploy --template-file packaged.yaml --stack-name "$STACK" --capabilities CAPABILITY_IAM --no-fail-on-empty-changeset ${PREVIEW:+"$PREVIEW"} ${ALERT[@]+"${ALERT[@]}"}
 } 2>&1 | quiet
+if [ -n "$PREVIEW" ]; then
+  SET=$(cf list-change-sets --stack-name "$STACK" --query 'sort_by(Summaries,&CreationTime)[-1].ChangeSetName' --output text)
+  cf describe-change-set --stack-name "$STACK" --change-set-name "$SET" --query 'Changes[].ResourceChange.[Action,Replacement,ResourceType,LogicalResourceId]' --output text
+  cf delete-change-set --stack-name "$STACK" --change-set-name "$SET"
+  echo "Nothing has been changed."; exit 0
+fi
 
 URL=$(cf describe-stacks --stack-name "$STACK" --query "Stacks[0].Outputs[?OutputKey=='ApiUrl'].OutputValue" --output text)
 # Ask for a player who cannot exist: a 404 from our own code means the function and the table both work
