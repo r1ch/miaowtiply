@@ -40,6 +40,17 @@ A question counts as **learned** when it is right first time in under 3 seconds 
 
 The stamp puts a version on every script, because the site's cache holds on to them for hours and an old one must never run beside a new one. It also makes `sw.js`. Changes don't show on a device that has opened the game before until they are stamped.
 
+## Publishing, and going back
+
+Every push is tested on GitHub (`.github/workflows/publish.yml`). A push to `main` that passes is published, and one that fails is not: the site stays as it was.
+
+If a new version turns out to be bad, this goes back to the one before:
+
+    npm run back                # a rehearsal: says what it would do, and checks it
+    npm run back -- --publish   # does it
+
+To go further back, add a commit: `npm run back -- COMMIT --publish`. The old code goes out as a new version, so open games and offline copies move to it as usual. History, the server and your own folder stay as they are. It refuses when saved games have changed format since, because the old version couldn't open them.
+
 ## Saving and upgrades
 
 Each player gets a random ID on first run, and their game is kept under it in the browser. Settings shows the last five characters. Clearing the browser's data erases the game.

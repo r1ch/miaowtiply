@@ -5,6 +5,7 @@
   "scripts": {
     "test": "node --test test/*.test.mjs aws/test/*.test.mjs",
     "stamp": "node tools/stamp.mjs",
+    "back": "node tools/back.mjs",
     "start": "python3 -m http.server 8123"
   }
 }

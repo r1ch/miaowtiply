@@ -10,6 +10,7 @@ Players have real progress in this game. Upgrades must never lose it.
 - The same game can be on two devices. After being asleep or hidden for 30 seconds, a device looks for a newer game first (`wake` in `js/app.js`). Only unsent rounds are ever added to a newer game (`js/awake.js`). For anything else unsent, the player chooses.
 - `sw.js` keeps the whole game on the device for playing offline. It is made by the stamp from `worker/on.js`: never edit it by hand. A version is used only when every file of it is stored and checked. It must never answer for `version.json` or online saving, and never touch saved games or anything outside `/miaowtiply/`. After changing it, try a real update from the live version, with two windows open.
 - Migrations keep fields they don't know, and never invent history.
-- After changing anything in `js/`, `css/`, `icons/`, `worker/`, `index.html` or `manifest.webmanifest`, run `npm run stamp`, then `npm test`. Pushing to `main` publishes it, and open games move to it within about a minute, once they are on the home screen.
+- After changing anything in `js/`, `css/`, `icons/`, `worker/`, `index.html` or `manifest.webmanifest`, run `npm run stamp`, then `npm test`. Pushing to `main` publishes it if the tests pass on GitHub, and open games move to it within about a minute, once they are on the home screen.
+- A bad version is undone with `npm run back` (see README.md), never by rewriting history.
 - A player ID works like a password. Never log one, put one in a web address sent to a server, or commit a real one.
 - This repo is public. No names or personal details of any player in code, tests, commits or docs.
