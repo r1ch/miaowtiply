@@ -85,24 +85,24 @@ export const TRUST = [
 // Anyone already saving for a cat keeps the price they were shown, if it goes up later
 // How each one looks is in coats.js, under the same id. Ids are in saved games: never change one.
 export const CATS = [
-  { id: 'ginger', price: 3000, look: 'Ginger tabby', nature: 'Cheeky. Always first to breakfast.' },
-  { id: 'black', price: 2500, look: 'Black cat', nature: 'Shy and gentle. Loves a quiet cuddle.' },
-  { id: 'grey', price: 2500, look: 'Fluffy grey', nature: 'Sleepy. Naps are a hobby.' },
-  { id: 'calico', price: 4000, look: 'Calico', nature: 'Bossy. Knows exactly what to ask for.' },
-  { id: 'cream', price: 4000, look: 'Cream with dark ears', nature: 'Chatty. Has an opinion on everything.' },
-  { id: 'tuxedo', price: 3000, look: 'Black and white', nature: 'Brave. Explores every cupboard.' },
-  { id: 'golden', special: true, price: 5000, look: 'Golden leopard', nature: 'Graceful. Walks as if the floor is a stage.' },
-  { id: 'snowdrop', special: true, price: 6000, look: 'Snow white', nature: 'Calm and kind, with one blue eye and one gold.' },
-  { id: 'moonlight', special: true, price: 7000, look: 'Moonlight', nature: 'Dreamy. Has real stars in that fluffy fur.' },
-  { id: 'candyfloss', special: true, price: 8000, look: 'Candyfloss', nature: 'Sweet as can be. Loves everyone.' },
-  { id: 'milkyway', special: true, price: 9000, look: 'Milky Way', nature: 'Out of this world. Keeps a few planets close by.' },
-  { id: 'lightning', special: true, price: 9500, look: 'Lightning Strike', nature: 'A rock star. Lights up every room.' },
-  { id: 'aurora', special: true, price: 9500, look: 'Northern Lights', nature: 'Quiet and mysterious. Glows when happy.' },
-  { id: 'nightwing', special: true, price: 9500, look: 'Midnight Butterfly', nature: 'Flies on tiptoe. Butterflies follow along.' },
-  { id: 'rainbow', special: true, price: 10000, look: 'Rainbow', nature: 'Cheers everyone up, even on rainy days.' },
-  { id: 'mermaid', special: true, price: 12000, look: 'Mermaid', nature: 'Blows bubbles. Dreams of fish.' },
-  { id: 'unicorn', special: true, price: 15000, look: 'Unicorn', nature: 'Very rare. Makes wishes with that golden horn.' },
-  { id: 'fairy', special: true, price: 20000, look: 'Flower fairy', nature: 'The rarest of all. Flutters when nobody is looking.' }
+  { id: 'ginger', price: 1750, look: 'Ginger tabby', nature: 'Cheeky. Always first to breakfast.' },
+  { id: 'black', price: 1500, look: 'Black cat', nature: 'Shy and gentle. Loves a quiet cuddle.' },
+  { id: 'grey', price: 1500, look: 'Fluffy grey', nature: 'Sleepy. Naps are a hobby.' },
+  { id: 'calico', price: 2250, look: 'Calico', nature: 'Bossy. Knows exactly what to ask for.' },
+  { id: 'cream', price: 2250, look: 'Cream with dark ears', nature: 'Chatty. Has an opinion on everything.' },
+  { id: 'tuxedo', price: 1750, look: 'Black and white', nature: 'Brave. Explores every cupboard.' },
+  { id: 'golden', special: true, price: 3000, look: 'Golden leopard', nature: 'Graceful. Walks as if the floor is a stage.' },
+  { id: 'snowdrop', special: true, price: 3500, look: 'Snow white', nature: 'Calm and kind, with one blue eye and one gold.' },
+  { id: 'moonlight', special: true, price: 4000, look: 'Moonlight', nature: 'Dreamy. Has real stars in that fluffy fur.' },
+  { id: 'candyfloss', special: true, price: 4500, look: 'Candyfloss', nature: 'Sweet as can be. Loves everyone.' },
+  { id: 'milkyway', special: true, price: 5000, look: 'Milky Way', nature: 'Out of this world. Keeps a few planets close by.' },
+  { id: 'lightning', special: true, price: 5500, look: 'Lightning Strike', nature: 'A rock star. Lights up every room.' },
+  { id: 'aurora', special: true, price: 5500, look: 'Northern Lights', nature: 'Quiet and mysterious. Glows when happy.' },
+  { id: 'nightwing', special: true, price: 5500, look: 'Midnight Butterfly', nature: 'Flies on tiptoe. Butterflies follow along.' },
+  { id: 'rainbow', special: true, price: 6000, look: 'Rainbow', nature: 'Cheers everyone up, even on rainy days.' },
+  { id: 'mermaid', special: true, price: 7000, look: 'Mermaid', nature: 'Blows bubbles. Dreams of fish.' },
+  { id: 'unicorn', special: true, price: 8500, look: 'Unicorn', nature: 'Very rare. Makes wishes with that golden horn.' },
+  { id: 'fairy', special: true, price: 11500, look: 'Flower fairy', nature: 'The rarest of all. Flutters when nobody is looking.' }
 ]
 
 export const NAME_IDEAS = ['Biscuit', 'Pickle', 'Moon', 'Waffles', 'Pepper', 'Socks', 'Mango', 'Dot']

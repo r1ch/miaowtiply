@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
+import { upgrade } from '../js/save.js'
 import { createRound } from '../js/round.js'
 import { question } from '../js/facts.js'
 import * as G from '../js/game.js'
@@ -77,7 +79,7 @@ test('the visit needs the whole home and 10 right, and failing costs nothing', (
 })
 
 test('adopting needs a name and a real cat', () => {
-  const s = G.newGame(); s.stage = 'choose'; s.coins = 2507
+  const s = G.newGame(); s.stage = 'choose'; s.coins = 1507
   assert.equal(CATS.length, 18)
   assert.equal(G.adopt(s, 'ginger', '   ', T), false)
   assert.equal(G.adopt(s, 'dragon', 'Bob', T), false)
@@ -232,7 +234,7 @@ test('how many things are still needed', () => {
 const approved = coins => Object.assign(G.newGame(), { stage: 'choose', coins })
 
 test('every cat has to be saved up for, and only the price is spent', () => {
-  assert.deepEqual(Object.fromEntries(CATS.map(c => [c.id, c.price])), { ginger: 3000, black: 2500, grey: 2500, calico: 4000, cream: 4000, tuxedo: 3000, golden: 5000, snowdrop: 6000, moonlight: 7000, candyfloss: 8000, milkyway: 9000, lightning: 9500, aurora: 9500, nightwing: 9500, rainbow: 10000, mermaid: 12000, unicorn: 15000, fairy: 20000 })
+  assert.deepEqual(Object.fromEntries(CATS.map(c => [c.id, c.price])), { ginger: 1750, black: 1500, grey: 1500, calico: 2250, cream: 2250, tuxedo: 1750, golden: 3000, snowdrop: 3500, moonlight: 4000, candyfloss: 4500, milkyway: 5000, lightning: 5500, aurora: 5500, nightwing: 5500, rainbow: 6000, mermaid: 7000, unicorn: 8500, fairy: 11500 })
   for (const c of CATS) {
     assert.equal(G.adopt(approved(c.price - 1), c.id, 'Moon', T), false)
     const s = approved(c.price + 20)
@@ -245,10 +247,10 @@ test('the goal can change at any time without touching the coins', () => {
   const s = approved(450)
   assert.equal(G.goalNow(s), null)
   for (const id of ['calico', 'black', null, 'grey']) { assert.ok(G.setGoal(s, id)); assert.equal(s.coins, 450) }
-  assert.deepEqual([G.goalNow(s).have, G.goalNow(s).price, G.goalNow(s).ready], [450, 2500, false])
+  assert.deepEqual([G.goalNow(s).have, G.goalNow(s).price, G.goalNow(s).ready], [450, 1500, false])
   assert.equal(G.setGoal(s, 'tree'), false)
   assert.equal(s.goal.id, 'grey')
-  s.coins = 2600
+  s.coins = 1600
   assert.ok(G.goalNow(s).ready)
 })
 
@@ -260,6 +262,23 @@ test('a price never goes up for the cat being saved for, but may go down', () =>
   assert.equal(s.coins, 0)
   const t = approved(4000); t.goal = { id: 'calico', price: 9000 }
   assert.ok(G.adopt(t, 'calico', 'Moon', T))
+})
+
+test('when cats get cheaper, whoever is saving for one pays the new price', () => {
+  for (const c of CATS) {
+    const s = approved(c.price); s.goal = { id: c.id, price: c.price * 2 } // chosen when it cost more
+    assert.deepEqual([G.goalNow(s).price, G.goalNow(s).ready, G.priceOf(s, c)], [c.price, true, c.price])
+    assert.ok(G.adopt(s, c.id, 'Moon', T))
+    assert.equal(s.coins, 0)
+  }
+  // in every saved game there has been, whatever it was saving for, and coins stay as they were
+  const dir = new URL('./fixtures/', import.meta.url)
+  for (const f of readdirSync(dir)) {
+    const old = JSON.parse(readFileSync(new URL(f, dir), 'utf8')), s = upgrade(old), g = G.goalNow(s)
+    assert.equal(s.coins, old.coins, f)
+    if (g) assert.equal(g.price, Math.min(old.goal.price, g.item.price), f)
+    if (old.cat) assert.equal(s.cat.look, old.cat.look, f)
+  }
 })
 
 test('big things can be saved for once there is a cat, and the goal ends when bought', () => {
