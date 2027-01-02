@@ -3,7 +3,8 @@
 html, body { height: 100%; margin: 0; }
 body { background: var(--night); color: var(--ink); font: 600 18px/1.35 ui-rounded, "Arial Rounded MT Bold", "Amazon Ember", system-ui, sans-serif; touch-action: manipulation; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
 h1, h2, p, ul { margin: 0; padding: 0; }
-h1 { font-size: 28px; line-height: 1.15; } h2 { font-size: 21px; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* only for screen readers */
+h1 { font-size: 28px; line-height: 1.15; } .says h1 { font: inherit; } h2 { font-size: 21px; }
 svg { display: block; }
 #app { height: 100vh; height: 100dvh; }
 #say { position: fixed; left: 50%; top: 84px; transform: translate(-50%, -20px); opacity: 0; max-width: 88vw; background: var(--night); color: #fff; padding: 12px 20px; border-radius: 16px; transition: .2s; pointer-events: none; text-align: center; z-index: 5; }
@@ -144,8 +145,8 @@ input { font: inherit; font-size: 26px; text-align: center; width: min(90%, 340p
 .hold { position: relative; overflow: hidden; } .hold.holding::after { content: ""; position: absolute; inset: 0; background: #ffffff55; transform-origin: left; animation: fill 2s linear; }
 .grown { max-width: 760px; width: 100%; display: grid; gap: 16px; text-align: left; } .grown .row { justify-content: flex-start; gap: 8px; }
 .grown p { font-size: 17px; color: var(--soft); } .grown .chip { min-width: 56px; }
-.map { display: grid; grid-template-columns: 26px repeat(12, minmax(0, 1fr)); gap: 3px; } .map > span { display: grid; place-items: center; font-size: 15px; color: var(--soft); }
-.map > .off { opacity: .45; }
+.map { display: grid; grid-template-columns: 26px repeat(12, minmax(0, 1fr)); gap: 3px; } .map > span { display: grid; place-items: center; font-size: 15px; }
+.map > .off { color: var(--soft); font-weight: 400; border: 1px dashed #A9A3BC; border-radius: 6px; }
 .sq { aspect-ratio: 1; display: grid; place-items: center; padding: 0; border-radius: 6px; font-size: clamp(11px, 2.3vmin, 16px); font-style: normal; border: 2px solid transparent; }
 .s0 { background: #fff; border-color: var(--line); } .s1 { background: #86AAE0; color: var(--ink); } .s2 { background: #4A7BC4; color: #fff; } .s3 { background: #1F4484; color: #fff; }
 .sq.here { outline: 4px solid var(--go); outline-offset: 0; z-index: 1; }

@@ -1,4 +1,5 @@
 // Measures where everything is, on the sizes of screen the game is played on. No pictures are compared.
+// Also that every screen has one main heading, for screen readers.
 import { test, expect, saved } from './base.mjs'
 import { HOME_ITEMS, TOY_PRICES } from '../js/config.js'
 import { OUTFITS } from '../js/coats.js'
@@ -20,6 +21,8 @@ function look({ still }) {
   const words = all('#app h1, #app h2, #app h3, #app p, #app li, #app .sum, #app .typed, #app .cheer, #app .dots .dot-row, #app #count, #app .track').filter(e => !e.closest('button') && !e.querySelector('button'))
   const scroller = e => { for (let p = e.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY)) return p; return null }
 
+  const headings = document.querySelectorAll('#app h1')
+  if (headings.length !== 1 || !headings[0].textContent.trim()) wrong.push(`there are ${headings.length} main headings, not one with words in it`)
   if (document.documentElement.scrollWidth > W + 1) wrong.push('the page is wider than the screen')
   // On top of each other: anything that scrolls together, before it is scrolled
   const things = [...controls, ...words].map(e => ({ e, r: e.getBoundingClientRect(), s: scroller(e), press: e.matches('button, input') }))
@@ -73,7 +76,9 @@ for (const bar of ['paw', 'wool', 'mouse', 'treats', 'butterfly', 'bed', 'turned
   await game.open(care())
   await game.roundWith(bar)
   await everySize(game, { still: true })
+  const heading = await game.$('h1').elementHandle()
   for (let i = 0; i < 2; i++) await game.answer()
+  expect(await heading.evaluate(h => h.isConnected), 'the heading stays, so it is not read out again after every question').toBe(true)
   await game.type(await game.sum() + 1) // the answer is shown, with a button to go on
   await expect(game.button('next')).toBeVisible()
   await everySize(game, { still: true })
@@ -164,6 +169,14 @@ test('the settings and the passport', async ({ game }) => {
   await game.page.mouse.up()
   await expect(game.$('h1')).toHaveText('Settings')
   await everySize(game)
+  // The numbers of tables that are not being asked look different, and can still be read
+  const contrast = await game.$('.map > .off').first().evaluate(e => {
+    const light = c => c.match(/[\d.]+/g).slice(0, 3).map(v => v / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((n, v, i) => n + v * [.2126, .7152, .0722][i], 0)
+    let under = e; while (/, 0\)|transparent/.test(getComputedStyle(under).backgroundColor)) under = under.parentElement
+    const [a, b] = [light(getComputedStyle(e).color), light(getComputedStyle(under).backgroundColor)].sort((x, y) => y - x)
+    return (a + .05) / (b + .05) * getComputedStyle(e).opacity
+  })
+  expect(contrast).toBeGreaterThanOrEqual(4.5)
   await game.tap('passport')
   await expect(game.$('.passport img')).toBeVisible()
   await expect.poll(() => game.$('.passport img').evaluate(i => i.complete && i.naturalWidth)).toBeGreaterThan(500)

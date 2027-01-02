@@ -318,7 +318,7 @@ function letter() {
   const lines = !needed ? ['You have everything a cat needs!', 'Invite me. Then you can choose a cat to save up for.']
     : have ? [`You have ${have} ${have === 1 ? 'thing' : 'things'} for a cat already. Well done!`, `Get ${things(needed)}, then I will visit to see if your home is ready.`, then]
     : ["I'm coming to see if your home is ready for a cat!", `Get ${needed} things for your home, then I will visit.`, then]
-  app.innerHTML = `<div class="moment side letter"><div class="who">${visitor}</div><div><ul class="says"><li><b>Hello! I'm ${VISITOR} from the cat adoption centre.</b></li>${lines.map(l => `<li>${l}</li>`).join('')}</ul>
+  app.innerHTML = `<div class="moment side letter"><div class="who">${visitor}</div><div><ul class="says"><li><h1><b>Hello! I'm ${VISITOR} from the cat adoption centre.</b></h1></li>${lines.map(l => `<li>${l}</li>`).join('')}</ul>
     ${wavers}<div class="row">${needed ? '<button class="btn go" data-act="home">Let\'s go!</button>' : `<button class="btn go" data-act="visit">Invite ${VISITOR}</button><button class="btn plain" data-act="home">Later</button>`}</div></div></div>`
   wave()
 }
@@ -483,7 +483,7 @@ function startQuiz(kind) {
 function askScreen() {
   const { round, kind } = quiz
   const ghost = kind === 'race' && state.bestRaceMs && !quiz.dots ? '<b title="Your best"></b>' : ''
-  app.innerHTML = `<div class="quiz ${quiz.dots ? 'young' : ''}"><header class="bar"><button class="gear" data-act="leave" aria-label="Stop"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  app.innerHTML = `<div class="quiz ${quiz.dots ? 'young' : ''}"><header class="bar"><h1 class="unseen">${kind === 'visit' ? `${VISITOR}'s questions` : kind === 'race' ? 'Race' : 'Practice round'}</h1><button class="gear" data-act="leave" aria-label="Stop"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <div class="track" role="img" aria-label="Question ${round.done + 1} of ${round.total}">${quiz.chase === 'paw' ? `<i>${paw}</i>${ghost}` : ghost}</div><span id="count"></span></header>
     <section class="ask"><div class="line"><div class="sum"></div><div class="typed" aria-live="polite"></div></div>${quiz.dots ? '<div class="dots"></div>' : ''}<div class="cheer"></div></section>
     <div class="foot pad"></div></div>`
@@ -605,7 +605,7 @@ function roundOver() {
 // ---- Home visit ----
 
 function visitStart() {
-  app.innerHTML = `<div class="moment side"><div class="who">${visitor}</div><div><ul class="says"><li>Hello! It's ${VISITOR}. Can I look around?</li>${HOME_ITEMS.map(i => `<li>${i.praise}</li>`).join('')}
+  app.innerHTML = `<div class="moment side"><div class="who">${visitor}</div><div><ul class="says"><li><h1>Hello! It's ${VISITOR}. Can I look around?</h1></li>${HOME_ITEMS.map(i => `<li>${i.praise}</li>`).join('')}
     <li>Now I have ${VISIT.questions} questions for you. Get ${VISIT.pass} right and your home is approved. Then you can choose a cat to save up for. Take your time.</li></ul>
     <div class="row"><button class="btn go" data-act="visit-go">I'm ready</button><button class="btn plain" data-act="home">Not yet</button></div></div></div>`
 }
@@ -745,7 +745,7 @@ async function openPassport() {
   if (show === grownups) go(passport)
 }
 function passport() {
-  app.innerHTML = `<div class="moment passport"><img src="${page.url}" alt="Cat passport, with the QR code and player ID for this game">
+  app.innerHTML = `<div class="moment passport"><h1 class="unseen">Cat passport</h1><img src="${page.url}" alt="Cat passport, with the QR code and player ID for this game">
     <div class="row">${window.print ? '<button class="btn go" data-act="print">Print</button>' : ''}<button class="btn" data-act="save-passport">Save as a picture</button><button class="btn plain" data-act="settings">Back</button></div>
     <p>If nothing happens, press and hold the picture to save it, or scan it with a phone and print from there. Keep it private: anyone who has it can open and change the game.</p></div>`
 }

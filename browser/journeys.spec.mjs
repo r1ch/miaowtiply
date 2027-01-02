@@ -8,7 +8,7 @@ const care = (change, cat) => saved('schema-7', { goal: null, ...change }, { ...
 
 test('a new player: the letter, a round with a wrong answer, and a first thing for the home', async ({ game }) => {
   await game.open()
-  await expect(game.$('.letter h1, .letter .says')).toContainText('from the cat adoption centre')
+  await expect(game.$('.letter h1')).toContainText('from the cat adoption centre')
   await game.tap('home')
   await game.home()
 
