@@ -22,7 +22,7 @@ export function createUpdater({ current, page, isSafe, reload, memory, offline =
       if (await offline?.inUse()) {
         // The worker brought the old version back: do without it, so it can't keep a device there
         if (tried?.version === version) await offline.remove()
-        else if (await offline.fetchAll(version, read(FAILED)?.version === version ? read(FAILED).times : 0)) stored = true
+        else if (await offline.fetchAll(version)) stored = true
         else {
           const failed = read(FAILED), f = failed?.version === version ? failed : { version, since: now(), times: 0 }
           f.times++

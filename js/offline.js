@@ -8,9 +8,11 @@ export function createOffline({ version, wanted, workers = globalThis.navigator?
   const here = () => workers.getRegistration('./')
 
   // True once every file of that version is on the device, and the next page to open will be that version
-  async function fetchAll(v, attempt = 0) {
+  // The second try goes past any old answer held on the way, which the site's cache can keep for hours
+  const fetchAll = async v => await attempt(`sw.js?v=${v}`, v) || await attempt(`sw.js?v=${v}&r=${Date.now()}`, v)
+  async function attempt(url, v) {
     try {
-      const reg = await workers.register(`sw.js?v=${v}${attempt ? `&r=${attempt}` : ''}`, { updateViaCache: 'none' })
+      const reg = await workers.register(url, { updateViaCache: 'none' })
       const worker = [reg.installing, reg.waiting, reg.active].find(w => versionOf(w) === v)
       if (!worker) return false
       await new Promise(done => {

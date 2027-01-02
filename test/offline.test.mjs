@@ -85,6 +85,7 @@ function browser() {
     register: async url => {
       if (!t.up) throw new Error('offline')
       const full = new URL(url, SITE).href
+      if (t.stale && !/&r=/.test(url)) throw new Error('404')
       t.reg ??= { active: null, installing: null, unregister: async () => { t.reg = null } }
       if (t.reg.active?.scriptURL === full) return t.reg
       const w = t.reg.installing = make(full), reg = t.reg
@@ -132,10 +133,19 @@ test('a half-stored or altered version is never used, and the next try carries o
   assert.equal(await t.offline('a').fetchAll('b'), false)
   assert.match(await t.reg.active.get('./', 'navigate'), /v=a/)
   t.broken.clear(); t.site['js/new.js'] = 'an old copy from somewhere on the way'
-  assert.equal(await t.offline('a').fetchAll('b', 1), false)
+  assert.equal(await t.offline('a').fetchAll('b'), false)
   t.site['js/new.js'] = 'new'; t.asked.length = 0
-  assert.ok(await t.offline('a').fetchAll('b', 2))
+  assert.ok(await t.offline('a').fetchAll('b'))
   assert.deepEqual(t.asked, ['js/new.js'])
+})
+
+test('a "not found" held by the site\'s cache does not stop the game being stored', async () => {
+  const t = browser()
+  t.publish('a'); t.stale = true
+  assert.ok(await t.offline('a').start())
+  assert.match(t.reg.active.scriptURL, /v=a&r=\d+$/)
+  t.up = false
+  assert.match(await t.reg.active.get('./', 'navigate'), /v=a/)
 })
 
 test('an old script under a new address does not count as the new version', async () => {
